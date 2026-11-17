@@ -174,20 +174,24 @@ Menonaktifkan cron saat development: tambahkan `DISABLE_CRON=true` di `.env`.
 
 ---
 
-## 5. Lanjut ke B7 (sambung frontend)
+## 5. B7: frontend sudah tersambung
 
-Backend sudah menyediakan semua data yang dipakai layar frontend. Yang perlu diganti di `Frontend/script.js`:
+`Frontend/script.js` sudah memakai API ini — semua data dummy (`USERS`, `STAFF`, `LOG`, `PHOTOS`) sudah dihapus.
 
-- `ACTIONS.login` → `POST /api/auth/login`, simpan token di `localStorage`.
-- `state.user` → dari response `/api/auth/me`.
-- `USERS`, `STAFF`, `LOG`, `PHOTOS` → dihapus, diganti fetch ke endpoint di atas.
-- `ACTIONS.send`/`cout` → `POST /api/presensi/clock-in` / `clock-out`.
-- `VIEWS.riwayat` → `GET /api/presensi/history`.
-- `VIEWS.dasbor`/`rekap`/`staff` → endpoint `/api/owner/...`.
-- `ACTIONS.saveStaff`/`toggleStaff` → endpoint `/api/employees/...`.
-- `ACTIONS.export` → buka URL `/api/owner/recap/export?month=...` dengan header token.
+- token JWT disimpan di `localStorage` (`presensi_token`) dan dikirim sebagai `Authorization: Bearer ...`;
+- saat halaman dibuka, token diverifikasi lewat `GET /api/auth/me` (auto-logout kalau tidak valid);
+- clock in mengirim `photo` berupa data URL dari `<canvas>` (field JSON `photo`), foto ditampilkan dari `photoUrl` server;
+- semua layar (dasbor, rekap, detail karyawan, kelola, riwayat) mengambil data dari endpoint di atas;
+- ekspor CSV mengunduh blob dengan header token;
+- ada overlay loading dan banner error + tombol "Coba lagi" di semua request.
 
-Tambahkan state `loading` dan `error` di sekitar pemanggilan fetch. Katakan saja kalau mau saya lanjutkan sampai B7 — saya bisa sekalian mengubah `script.js`-nya.
+Kalau backend tidak berada di `http://localhost:3000`, tambahkan sebelum `script.js` di `Frontend/index.html`:
+
+```html
+<script>window.PRESENSI_API = 'https://alamat-api-kamu/api';</script>
+```
+
+Frontend dan backend bisa dijalankan di origin berbeda — CORS sudah diaktifkan di backend.
 
 ---
 
