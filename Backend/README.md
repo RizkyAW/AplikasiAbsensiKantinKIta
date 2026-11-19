@@ -1,8 +1,13 @@
-# Presensi.io — Backend API
+# Presensi Kanti Kita — Backend API
 
 Backend untuk aplikasi presensi karyawan: **Node.js + Express + MySQL**, login dengan **bcrypt + JWT**, clock in/out dengan foto, rekap owner, CRUD karyawan, dan **cron** untuk menandai "tidak hadir".
 
 API ini sengaja dibuat mengikuti model data yang sudah ada di `Frontend/script.js` (status `ok`/`late`/`absent`/`wait`, NIP seperti `25312002`, jam `HH:mm`, foto dari kamera).
+
+> Menjalankan seluruh aplikasi (MySQL + backend + frontend) lewat Docker Compose:
+> lihat [`README.md`](../README.md) di folder root. File `.env` di sini dipakai untuk
+> development lokal dengan MySQL/XAMPP; di dalam container variabelnya diset oleh
+> `docker-compose.yml`.
 
 ---
 
@@ -27,7 +32,8 @@ Backend/
 │   │   ├── auth.js             # verifikasi JWT + role owner
 │   │   └── error.js
 │   ├── routes/
-│   └── utils/                  # waktu WIB, error, foto
+│   └── utils/                  # waktu WIB, error, foto, rate limit
+├── test/                       # unit test + test integrasi API
 ├── uploads/                    # foto clock in (jangan di-commit)
 ├── .env.example
 └── package.json
@@ -49,7 +55,7 @@ Edit `.env`, terutama:
 ```env
 DB_USER=root
 DB_PASSWORD=password_mysql_kamu
-DB_NAME=presensi_io
+DB_NAME=presensi_kanti_kita
 JWT_SECRET=ganti-dengan-kunci-acak-panjang
 ```
 
@@ -84,8 +90,25 @@ Cek: `http://localhost:3000/api/health` → harus balas `"Server dan database OK
 | Karyawan | `25312003` … `25312007` | `12345678` |
 
 > `npm run db:setup` memakai `INSERT IGNORE`, jadi aman dijalankan ulang — password yang sudah diganti tidak akan ditimpa.
+>
+> Password awal bisa diganti lewat `OWNER_SEED_PASSWORD` dan `EMPLOYEE_SEED_PASSWORD`
+> di `.env` sebelum `db:setup` pertama kali dijalankan pada database kosong.
 
-**Catatan XAMPP:** bawaan XAMPP adalah `DB_USER=root`, `DB_PASSWORD=` (kosong), port `3306`. Itu nilai yang sudah dipakai di `.env` mesin ini. Kalau MySQL kamu pakai password, edit `DB_PASSWORD` lalu jalankan ulang `npm run db:setup`. Database `presensi_io` beserta 7 akun dan 468 baris data dummy sudah berhasil dibuat dan diuji.
+**Catatan XAMPP:** bawaan XAMPP adalah `DB_USER=root`, `DB_PASSWORD=` (kosong), port `3306`. Itu nilai yang sudah dipakai di `.env` mesin ini. Kalau MySQL kamu pakai password, edit `DB_PASSWORD` lalu jalankan ulang `npm run db:setup`.
+
+Nama database sekarang `presensi_kanti_kita`. Kalau kamu masih punya data lama di
+`presensi_io`, ikuti langkah dump/import di [`README.md`](../README.md#pindah-data-lama-dari-xampp-ke-docker). Saat `db:setup` dijalankan, label tempat kerja lama
+`Kantin KIta` otomatis diperbarui jadi `Kanti Kita`.
+
+### Test
+
+```bash
+npm test          # unit test; test API otomatis di-skip
+npm run test:api  # butuh server berjalan; TEST_API bisa di-set ke alamat lain
+```
+
+Keamanan: `JWT_SECRET` wajib diisi, CORS mengikuti `CORS_ORIGIN`, login dibatasi
+10 percobaan/10 menit per IP, dan tiap request JWT diverifikasi ulang ke DB.
 
 ---
 

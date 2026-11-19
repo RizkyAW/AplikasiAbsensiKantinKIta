@@ -10,16 +10,19 @@ const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
 const { todayWIB, addDays, monthRange, currentMonth } = require('../utils/time');
 
-const DB_NAME = process.env.DB_NAME || 'presensi_io';
+const DB_NAME = process.env.DB_NAME || 'presensi_kanti_kita';
+const WORKPLACE = 'Kanti Kita';
+const OWNER_SEED_PASSWORD = process.env.OWNER_SEED_PASSWORD || 'owner123';
+const EMPLOYEE_SEED_PASSWORD = process.env.EMPLOYEE_SEED_PASSWORD || '12345678';
 
 const baseUsers = [
-  { id: 'owner', name: 'Budi Santoso', position: 'Owner • Pemilik usaha', email: 'budi@contoh.com', wa: '+62 811-2345-6789', role: 'owner', password: 'owner123' },
-  { id: '25312002', name: 'Danu Wirya', position: 'Kasir', email: 'danuwirya@teknokrat.ac.id', wa: '+62 812-3456-7890', role: 'karyawan', password: '12345678' },
-  { id: '25312003', name: 'Siti Rahmawati', position: 'Koki', email: '', wa: '', role: 'karyawan', password: '12345678' },
-  { id: '25312004', name: 'Agus Prasetyo', position: 'Pelayan', email: '', wa: '', role: 'karyawan', password: '12345678' },
-  { id: '25312005', name: 'Maya Lestari', position: 'Barista', email: '', wa: '', role: 'karyawan', password: '12345678' },
-  { id: '25312006', name: 'Rendi Saputra', position: 'Pelayan', email: '', wa: '', role: 'karyawan', password: '12345678' },
-  { id: '25312007', name: 'Putri Anggraini', position: 'Asisten dapur', email: '', wa: '', role: 'karyawan', password: '12345678' }
+  { id: 'owner', name: 'Budi Santoso', position: 'Owner • Pemilik usaha', email: 'budi@contoh.com', wa: '+62 811-2345-6789', role: 'owner', password: OWNER_SEED_PASSWORD },
+  { id: '25312002', name: 'Danu Wirya', position: 'Kasir', email: 'danuwirya@teknokrat.ac.id', wa: '+62 812-3456-7890', role: 'karyawan', password: EMPLOYEE_SEED_PASSWORD },
+  { id: '25312003', name: 'Siti Rahmawati', position: 'Koki', email: '', wa: '', role: 'karyawan', password: EMPLOYEE_SEED_PASSWORD },
+  { id: '25312004', name: 'Agus Prasetyo', position: 'Pelayan', email: '', wa: '', role: 'karyawan', password: EMPLOYEE_SEED_PASSWORD },
+  { id: '25312005', name: 'Maya Lestari', position: 'Barista', email: '', wa: '', role: 'karyawan', password: EMPLOYEE_SEED_PASSWORD },
+  { id: '25312006', name: 'Rendi Saputra', position: 'Pelayan', email: '', wa: '', role: 'karyawan', password: EMPLOYEE_SEED_PASSWORD },
+  { id: '25312007', name: 'Putri Anggraini', position: 'Asisten dapur', email: '', wa: '', role: 'karyawan', password: EMPLOYEE_SEED_PASSWORD }
 ];
 
 async function connect(createDb) {
@@ -58,6 +61,19 @@ async function seedUsers(conn) {
     added += result.affectedRows;
   }
   console.log(`[db] ${added} user baru ditambahkan (yang sudah ada tidak diubah).`);
+}
+
+// Sekali migrate nama tempat kerja lama ke branding baru (aman dijalankan ulang).
+async function refreshWorkplace(conn) {
+  // Schema lama hasil dump masih menyimpan DEFAULT 'Kantin KIta', jadi ikut diubah.
+  await conn.query(
+    `ALTER TABLE users MODIFY COLUMN workplace VARCHAR(100) NOT NULL DEFAULT '${WORKPLACE}'`
+  );
+  const [result] = await conn.execute(
+    "UPDATE users SET workplace = ? WHERE workplace IN ('Kantin KIta', 'Kantin Kita')",
+    [WORKPLACE]
+  );
+  if (result.affectedRows) console.log(`[db] ${result.affectedRows} tempat kerja diperbarui jadi "${WORKPLACE}".`);
 }
 
 // Data dummy opsional supaya dasbor/rekap langsung punya isi saat development.
@@ -106,6 +122,7 @@ async function main() {
     await createDatabase(conn);
     if (!seedOnly) await applySchema(conn);
     await seedUsers(conn);
+    await refreshWorkplace(conn);
     if (withDemo) await seedDemoPresensi(conn);
     console.log('[db] Selesai. Akun: owner/owner123 dan 25312002/12345678.');
   } finally {

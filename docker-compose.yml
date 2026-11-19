@@ -1,0 +1,83 @@
+name: presensi-kanti-kita
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Isi MYSQL_ROOT_PASSWORD di file .env}
+      MYSQL_DATABASE: ${DB_NAME:-presensi_kanti_kita}
+      TZ: ${TZ:-Asia/Jakarta}
+    ports:
+      # 3307 di host supaya tidak bentrok dengan MySQL/XAMPP (3306)
+      - "${MYSQL_PORT:-3307}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" -e 'SELECT 1' --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  backend:
+    build:
+      context: ./Backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Isi MYSQL_ROOT_PASSWORD di file .env}
+      DB_NAME: ${DB_NAME:-presensi_kanti_kita}
+      JWT_SECRET: ${JWT_SECRET:?Isi JWT_SECRET di file .env}
+      JWT_EXPIRES: ${JWT_EXPIRES:-7d}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+      TRUST_PROXY: 'true'
+      OWNER_SEED_PASSWORD: ${OWNER_SEED_PASSWORD:-owner123}
+      EMPLOYEE_SEED_PASSWORD: ${EMPLOYEE_SEED_PASSWORD:-12345678}
+      TZ: ${TZ:-Asia/Jakarta}
+      OPEN_FROM_MINUTES: ${OPEN_FROM_MINUTES:-480}
+      LATE_AFTER_MINUTES: ${LATE_AFTER_MINUTES:-600}
+      UPLOAD_DIR: uploads
+      MAX_PHOTO_MB: ${MAX_PHOTO_MB:-5}
+      ABSENT_CRON: ${ABSENT_CRON:-0 18 * * *}
+      CATCHUP_CRON: ${CATCHUP_CRON:-10 0 * * *}
+      DISABLE_CRON: ${DISABLE_CRON:-false}
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
+    volumes:
+      - uploads_data:/app/uploads
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  frontend:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    volumes:
+      - ./Frontend:/usr/share/nginx/html:ro
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+
+volumes:
+  mysql_data:
+  uploads_data:

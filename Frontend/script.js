@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Presensi.io — script.js (TERHUBUNG KE BACKEND API)
+   Presensi Kanti Kita — script.js (TERHUBUNG KE BACKEND API)
    Struktur: 1) Ikon  2) Konfigurasi & state  3) Helper/API  4) Komponen
              5) Layar  6) Render  7) Data loader  8) Aksi & event
    ========================================================================== */
@@ -29,11 +29,14 @@
 
   /* 2) KONFIGURASI & STATE -------------------------------------------------- */
   // Bisa ditimpa: window.PRESENSI_API = 'https://api-domain.com/api'
-  const API = (window.PRESENSI_API || 'http://localhost:3000/api').replace(/\/$/, '');
-  const ORIGIN = API.replace(/\/api$/, '');
+  // Saat dibuka lewat web server (nginx/Docker) pakai /api agar tidak hardcode host.
+  // Kalau dibuka langsung sebagai file, pakai backend lokal di localhost:3000.
+  const DEFAULT_API = /^https?:$/.test(location.protocol) ? '/api' : 'http://localhost:3000/api';
+  const API = (window.PRESENSI_API || DEFAULT_API).replace(/\/$/, '');
+  const ORIGIN = API.replace(/\/api$/, '') || location.origin;
   const TOKEN_KEY = 'presensi_token';
 
-  const WORKPLACE = 'Kantin KIta';
+  const WORKPLACE = 'Kanti Kita';
   const MONTHS = 3; // bulan ini + 2 bulan sebelumnya
 
   const TABS = {
@@ -359,19 +362,18 @@
     login: () => `
       <div style="text-align:center;margin-top:40px">
         <div class="av" style="width:56px;height:56px;border-radius:16px;margin:0 auto 12px">${ICON.clock}</div>
-        <h1 style="letter-spacing:.5px">PRESENSI.IO</h1>
+        <h1 style="letter-spacing:.5px;font-size:20px">PRESENSI KANTI KITA</h1>
         <p class="mut sm" style="margin-top:4px">Sistem absensi karyawan digital</p>
       </div>
       <h1 style="margin:40px 0 4px;font-size:18px">Selamat datang! 👋</h1>
       <p class="mut sm">Masuk dengan akun karyawan Anda</p>
-      ${field('u', 'Username / NIP', '25312002', { autocomplete: 'username' })}
-      ${field('p', 'Password', '12345678', { type: 'password', autocomplete: 'current-password' })}
+      ${field('u', 'Username / NIP', '', { autocomplete: 'username' })}
+      ${field('p', 'Password', '', { type: 'password', autocomplete: 'current-password' })}
       <div style="margin:14px 0 18px;font-size:11px">
         <label><input type="checkbox" checked style="accent-color:#2563eb"> Ingat saya</label>
       </div>
       <button class="btn" data-act="login">Masuk ke dashboard</button>
-      <p class="mut sm" style="text-align:center;margin-top:16px">Demo owner: <b>owner</b> / <b>owner123</b></p>
-      <p class="mut sm" style="text-align:center;margin-top:36px">Presensi.io Mobile</p>`,
+      <p class="mut sm" style="text-align:center;margin-top:36px">Presensi Kanti Kita • Mobile</p>`,
 
     home: () => {
       const user = state.user;

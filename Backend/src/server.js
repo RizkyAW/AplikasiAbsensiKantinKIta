@@ -17,7 +17,7 @@ async function main() {
   }
 
   const server = app.listen(PORT, () => {
-    console.log(`[api] Presensi.io jalan di http://localhost:${PORT}`);
+    console.log(`[api] Presensi Kanti Kita jalan di http://localhost:${PORT}`);
     console.log(`[api] Health check: http://localhost:${PORT}/api/health`);
   });
 

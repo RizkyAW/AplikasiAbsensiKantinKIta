@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS users (
   position VARCHAR(100) NOT NULL DEFAULT 'Karyawan',
   email VARCHAR(150) NULL,
   wa VARCHAR(30) NULL,
-  workplace VARCHAR(100) NOT NULL DEFAULT 'Kantin KIta',
+  workplace VARCHAR(100) NOT NULL DEFAULT 'Kanti Kita',
   role ENUM('karyawan', 'owner') NOT NULL DEFAULT 'karyawan',
   password_hash VARCHAR(255) NOT NULL,
   active TINYINT(1) NOT NULL DEFAULT 1,

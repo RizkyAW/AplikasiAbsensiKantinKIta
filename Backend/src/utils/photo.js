@@ -59,4 +59,4 @@ async function resolvePhoto(req, userId) {
   throw new AppError(400, 'Foto clock in wajib diunggah (field "photo").');
 }
 
-module.exports = { uploadDir, parsePhoto, resolvePhoto };
+module.exports = { uploadDir, parsePhoto, decodeDataUrl, resolvePhoto };
