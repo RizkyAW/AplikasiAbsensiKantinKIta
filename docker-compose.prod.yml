@@ -1,22 +1,24 @@
-# Tambahan untuk deployment di VPS dengan domain.
-# Pakai: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
-# Sebelum itu, isi DOMAIN dan CORS_ORIGIN=https://<domain> di file .env.
+# Override production: Cloudflare Tunnel.
+# Server numpang / tanpa IP publik -> tidak perlu buka port 80/443, tidak perlu Caddy.
+#
+# Pakai:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Wajib di .env:
+#   BIND_HOST=127.0.0.1
+#   CORS_ORIGIN=https://presensi-kk.my.id
+#   CLOUDFLARE_TUNNEL_TOKEN=<token dari dashboard Cloudflare>
+#   OWNER_SEED_PASSWORD=<password owner, min. 8 karakter>
+#   EMPLOYEE_SEED_PASSWORD=<password karyawan, min. 8 karakter>
+#
+# Di Cloudflare: Networks > Tunnels > Public Hostname:
+#   presensi-kk.my.id  ->  HTTP  http://frontend:80
+# (nginx di container sudah meneruskan /api dan /uploads ke backend.)
 services:
-  caddy:
-    image: caddy:2-alpine
+  cloudflared:
+    image: cloudflare/cloudflared:latest
     restart: unless-stopped
     depends_on:
-      - frontend
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      DOMAIN: ${DOMAIN:?Isi DOMAIN di file .env, misalnya presensi.contoh.com}
-    volumes:
-      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-
-volumes:
-  caddy_data:
-  caddy_config:
+      frontend:
+        condition: service_started
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:?Isi CLOUDFLARE_TUNNEL_TOKEN di file .env}

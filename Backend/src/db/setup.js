@@ -12,17 +12,28 @@ const { todayWIB, addDays, monthRange, currentMonth } = require('../utils/time')
 
 const DB_NAME = process.env.DB_NAME || 'presensi_kanti_kita';
 const WORKPLACE = 'Kanti Kita';
-const OWNER_SEED_PASSWORD = process.env.OWNER_SEED_PASSWORD || 'owner123';
-const EMPLOYEE_SEED_PASSWORD = process.env.EMPLOYEE_SEED_PASSWORD || '12345678';
+
+// Tidak ada password default. Seed hanya jalan kalau password disediakan lewat .env.
+function readSeedPasswords() {
+  const result = {};
+  for (const key of ['OWNER_SEED_PASSWORD', 'EMPLOYEE_SEED_PASSWORD']) {
+    const value = process.env[key];
+    if (!value || value.length < 8) {
+      throw new Error(`${key} wajib diisi minimal 8 karakter di .env sebelum db:setup.`);
+    }
+    result[key] = value;
+  }
+  return result;
+}
 
 const baseUsers = [
-  { id: 'owner', name: 'Budi Santoso', position: 'Owner • Pemilik usaha', email: 'budi@contoh.com', wa: '+62 811-2345-6789', role: 'owner', password: OWNER_SEED_PASSWORD },
-  { id: '25312002', name: 'Danu Wirya', position: 'Kasir', email: 'danuwirya@teknokrat.ac.id', wa: '+62 812-3456-7890', role: 'karyawan', password: EMPLOYEE_SEED_PASSWORD },
-  { id: '25312003', name: 'Siti Rahmawati', position: 'Koki', email: '', wa: '', role: 'karyawan', password: EMPLOYEE_SEED_PASSWORD },
-  { id: '25312004', name: 'Agus Prasetyo', position: 'Pelayan', email: '', wa: '', role: 'karyawan', password: EMPLOYEE_SEED_PASSWORD },
-  { id: '25312005', name: 'Maya Lestari', position: 'Barista', email: '', wa: '', role: 'karyawan', password: EMPLOYEE_SEED_PASSWORD },
-  { id: '25312006', name: 'Rendi Saputra', position: 'Pelayan', email: '', wa: '', role: 'karyawan', password: EMPLOYEE_SEED_PASSWORD },
-  { id: '25312007', name: 'Putri Anggraini', position: 'Asisten dapur', email: '', wa: '', role: 'karyawan', password: EMPLOYEE_SEED_PASSWORD }
+  { id: 'owner', name: 'Budi Santoso', position: 'Owner • Pemilik usaha', email: 'budi@contoh.com', wa: '+62 811-2345-6789', role: 'owner' },
+  { id: '25312002', name: 'Danu Wirya', position: 'Kasir', email: 'danuwirya@teknokrat.ac.id', wa: '+62 812-3456-7890', role: 'karyawan' },
+  { id: '25312003', name: 'Siti Rahmawati', position: 'Koki', email: '', wa: '', role: 'karyawan' },
+  { id: '25312004', name: 'Agus Prasetyo', position: 'Pelayan', email: '', wa: '', role: 'karyawan' },
+  { id: '25312005', name: 'Maya Lestari', position: 'Barista', email: '', wa: '', role: 'karyawan' },
+  { id: '25312006', name: 'Rendi Saputra', position: 'Pelayan', email: '', wa: '', role: 'karyawan' },
+  { id: '25312007', name: 'Putri Anggraini', position: 'Asisten dapur', email: '', wa: '', role: 'karyawan' }
 ];
 
 async function connect(createDb) {
@@ -49,10 +60,11 @@ async function applySchema(conn) {
   console.log('[db] Tabel users dan presensi siap.');
 }
 
-async function seedUsers(conn) {
+async function seedUsers(conn, passwords) {
   let added = 0;
   for (const u of baseUsers) {
-    const hash = await bcrypt.hash(u.password, 10);
+    const plain = u.role === 'owner' ? passwords.OWNER_SEED_PASSWORD : passwords.EMPLOYEE_SEED_PASSWORD;
+    const hash = await bcrypt.hash(plain, 10);
     const [result] = await conn.execute(
       `INSERT IGNORE INTO users (id, name, position, email, wa, role, password_hash, active)
        VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
@@ -114,6 +126,7 @@ async function seedDemoPresensi(conn) {
 }
 
 async function main() {
+  const passwords = readSeedPasswords();
   const seedOnly = process.argv.includes('--seed-only');
   const withDemo = process.argv.includes('--demo');
   const conn = await connect();
@@ -121,10 +134,10 @@ async function main() {
   try {
     await createDatabase(conn);
     if (!seedOnly) await applySchema(conn);
-    await seedUsers(conn);
+    await seedUsers(conn, passwords);
     await refreshWorkplace(conn);
     if (withDemo) await seedDemoPresensi(conn);
-    console.log('[db] Selesai. Akun: owner/owner123 dan 25312002/12345678.');
+    console.log('[db] Selesai. Password akun awal diambil dari .env (tidak ditampilkan).');
   } finally {
     await conn.end();
   }

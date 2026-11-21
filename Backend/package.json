@@ -9,6 +9,7 @@
     "db:setup": "node src/db/setup.js",
     "db:seed": "node src/db/setup.js --seed-only",
     "db:demo": "node src/db/setup.js --seed-only --demo",
+    "db:password": "node src/db/resetPassword.js",
     "test": "node --test test/*.test.js",
     "test:unit": "node --test test/time.test.js test/photo.test.js test/rateLimit.test.js",
     "test:api": "RUN_API_TESTS=true node --test test/api.test.js"

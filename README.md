@@ -10,12 +10,12 @@ Nama aplikasi ini diambil dari mitra kami, **Kanti Kita**.
 ├── Frontend/            # Antarmuka (HTML, CSS, JS) — terhubung ke API
 ├── Backend/             # REST API Node.js + Express + MySQL + JWT + node-cron
 │   └── test/            # Unit test + test integrasi API
-├── docker/              # Konfigurasi nginx + Caddy (HTTPS)
+├── docker/nginx/        # Konfigurasi nginx (proxy /api & /uploads)
 ├── scripts/backup.sh    # Backup database + foto otomatis
 ├── .github/workflows/   # CI: unit test, audit, smoke test Docker
-├── docker-compose.yml   # MySQL + backend + frontend
-├── docker-compose.prod.yml # Tambahan Caddy + HTTPS untuk VPS
-└── .env.example         # Contoh konfigurasi Docker Compose
+├── docker-compose.yml      # MySQL + backend + frontend
+├── docker-compose.prod.yml # Tambahan cloudflared (Cloudflare Tunnel, HTTPS via Cloudflare)
+└── .env.example            # Contoh konfigurasi Docker Compose
 ```
 
 ## Jalankan dengan Docker Compose (disarankan)
@@ -41,11 +41,11 @@ Akses:
 Backend otomatis menjalankan `npm run db:setup` setiap kali container start
 (tabel + akun awal dibuat memakai `INSERT IGNORE`, aman diulang).
 
-Akun awal **untuk demo**: `owner / owner123` dan `25312002 / 12345678`.
-Sebelum dipakai mitra, ganti `OWNER_SEED_PASSWORD` dan `EMPLOYEE_SEED_PASSWORD`
-di `.env` lalu jalankan `docker compose up -d --build` pada database yang masih kosong
-(`db:setup` memakai `INSERT IGNORE`, jadi password lama tidak akan ditimpa).
-Field login juga tidak lagi diisi otomatis.
+**Tidak ada password default.** Isi `OWNER_SEED_PASSWORD` dan
+`EMPLOYEE_SEED_PASSWORD` di `.env` (minimal 8 karakter) sebelum container
+pertama kali jalan. Kalau database sudah berisi akun lama, ganti lewat
+`docker compose exec backend npm run db:password -- owner <password-baru>`
+(lihat bagian *Ganti password akun*). Tidak ada keterangan akun demo di UI login.
 
 Perintah yang berguna:
 
@@ -55,6 +55,19 @@ docker compose restart backend
 docker compose down                # stop container, VOLUME TETAP ada
 docker compose down -v             # HATI-HATI: hapus semua data MySQL & foto
 ```
+
+### Ganti password akun
+
+Untuk database yang sudah ada (`INSERT IGNORE` tidak menimpa password lama):
+
+```bash
+docker compose exec backend npm run db:password -- owner 'PasswordOwnerYangKuat!'
+docker compose exec backend npm run db:password -- 25312002 'PasswordKaryawanYangKuat!'
+# ulangi untuk 25312003 … 25312007
+```
+
+Atau kalau jalankan backend tanpa Docker: `cd Backend && npm run db:password -- owner '...'`.
+Password minimal 8 karakter dan tidak dicetak ke log.
 
 ### Pindah data lama dari XAMPP ke Docker
 
@@ -131,64 +144,76 @@ alamat lain, set sebelum `script.js` dimuat:
 Saat frontend di-serve lewat nginx (Docker), API memakai path relatif `/api` dan
 nginx meneruskannya ke container backend — jadi tidak perlu hardcode alamat.
 
-## Deploy ke VPS + domain (HTTPS otomatis)
+## Deploy publik via Cloudflare Tunnel (server tanpa IP publik)
 
-Butuh: VPS Ubuntu 22.04/24.04 (minimal 2 GB RAM disarankan), domain, dan akses root.
+Pakai ini kalau server-nya numpang di tempat teman / di belakang Tailscale dan
+**tidak punya IP publik**. HTTPS ditangani Cloudflare, jadi tidak perlu Caddy,
+Let's Encrypt, atau buka port 80/443 di router. Tailscale tetap dipakai untuk
+akses admin (SSH) ke server.
 
-1. **Arahkan DNS** di registrar (ganti IP dengan IP VPS kamu):
-
-   | Type | Name | Value |
-   |---|---|---|
-   | A | `@` | `IP_VPS` |
-   | A | `www` | `IP_VPS` |
-
-   Cek propagasi dengan `dig domainkamu +short`.
-
-2. **Pasang Docker & Git di VPS:**
-
-   ```bash
-   curl -fsSL https://get.docker.com | sh
-   apt install -y git
-   ```
-
-3. **Clone repo & isi `.env`:**
-
-   ```bash
-   git clone https://github.com/RizkyAW/AplikasiAbsensiKantinKIta.git
-   cd AplikasiAbsensiKantinKIta
-   cp .env.example .env
-   ```
-
-   Edit `.env`, yang wajib diubah:
+1. **Cloudflare → One Dashboard → Networks → Tunnels → Create a tunnel.**
+   Pilih environment Docker, copy token yang diberikan, lalu simpan di `.env`:
 
    ```env
-   DOMAIN=presensi.domainkamu.com
-   CORS_ORIGIN=https://presensi.domainkamu.com
+   CLOUDFLARE_TUNNEL_TOKEN=token-dari-dashboard
    BIND_HOST=127.0.0.1
-   MYSQL_ROOT_PASSWORD=password-kuat
-   JWT_SECRET=kunci-acak-panjang
-   OWNER_SEED_PASSWORD=password-owner-baru
-   EMPLOYEE_SEED_PASSWORD=password-karyawan-baru
+   CORS_ORIGIN=https://presensi-kk.my.id
+   OWNER_SEED_PASSWORD=password-owner-yang-kuat
+   EMPLOYEE_SEED_PASSWORD=password-karyawan-yang-kuat
    ```
 
-   `BIND_HOST=127.0.0.1` supaya MySQL/API/frontend tidak terekspos langsung; Caddy yang membuka port 80/443.
+   `CORS_ORIGIN` **wajib** diisi. Kalau kosong di mode production, semua request
+   dari browser ditolak 403 (cek `Backend/src/app.js`). Dua password seed juga
+   wajib (min. 8 karakter) — tidak ada password default.
 
-4. **Kalau mau bawa data lama dari XAMPP**, lakukan langkah dump/import di atas **sebelum** menjalankan backend (lihat bagian *Pindah data lama dari XAMPP ke Docker*).
+2. **Tambahkan Public Hostname** di tunnel yang sama:
 
-5. **Jalankan stack production:**
+   | Hostname | Service | URL |
+   |---|---|---|
+   | `presensi-kk.my.id` | HTTP | `http://frontend:80` |
+
+   Tambahkan `www.presensi-kk.my.id` dengan URL yang sama kalau mau keduanya aktif.
+   Cloudflare otomatis membuat record `CNAME → <id>.cfargotunnel.com` (proxied).
+   Hapus record `A` lama yang mengarah ke IP, supaya tidak bentrok.
+
+3. **Jalankan stack:**
 
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
    docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
    ```
 
-   Buka `https://presensi.domainkamu.com`. Caddy otomatis mengambil sertifikat Let's Encrypt; sertifikat tersimpan di volume `caddy_data` (jangan dihapus).
-
-6. **Firewall:** buka port 22, 80, dan 443.
+4. **Cek:** buka `https://presensi-kk.my.id`, lalu:
 
    ```bash
-   ufw allow 22,80,443/tcp
+   curl -s https://presensi-kk.my.id/api/health
+   docker compose logs -f cloudflared
    ```
+
+   Di dashboard, status tunnel harus **HEALTHY**.
+
+5. **Cloudflare → SSL/TLS → Overview:** pakai mode **Full** (atau *Full (Strict)*
+   kalau sudah pasang Origin CA certificate). Jangan pakai *Flexible* — rawan
+   redirect loop. Aktifkan juga **Always Use HTTPS**.
+
+`docker-compose.prod.yml` sekarang **hanya** berisi `cloudflared`. Caddy sudah
+dihapus karena tidak dipakai — HTTPS ditangani Cloudflare di edge. Firewall server
+tidak perlu membuka 80/443; cukup akses SSH lewat Tailscale.
+
+### Pasang Docker di server teman (Arch Linux)
+
+```bash
+sudo pacman -Syu docker git
+sudo systemctl enable --now docker
+sudo usermod -aG docker $USER   # logout/login lagi supaya grup docker aktif
+git clone https://github.com/RizkyAW/AplikasiAbsensiKantinKIta.git
+cd AplikasiAbsensiKantinKIta
+cp .env.example .env
+# isi .env: password, JWT_SECRET, seed password, CORS_ORIGIN, token tunnel
+```
+
+Kalau mau bawa data lama dari XAMPP, lakukan langkah dump/import di atas
+**sebelum** menjalankan backend (lihat bagian *Pindah data lama dari XAMPP ke Docker*).
 
 ## Keamanan
 
@@ -196,16 +221,22 @@ Butuh: VPS Ubuntu 22.04/24.04 (minimal 2 GB RAM disarankan), domain, dan akses r
 - CORS hanya mengizinkan origin yang terdaftar di `CORS_ORIGIN` (default Docker: `http://localhost:8080`). Origin lain ditolak 403.
 - Login dibatasi **10 percobaan / 10 menit per IP** (`429` + header `Retry-After`). Di balik nginx, `TRUST_PROXY=true` dipakai supaya IP asli yang terhitung.
 - Setiap request dengan JWT dicek ulang ke DB: akun nonaktif atau role yang berubah langsung ditolak, walau token masih berlaku.
-- Password akun awal bisa diatur lewat `OWNER_SEED_PASSWORD` / `EMPLOYEE_SEED_PASSWORD`.
+- **Tidak ada password default.** `OWNER_SEED_PASSWORD` / `EMPLOYEE_SEED_PASSWORD` wajib diisi minimal 8 karakter; kalau kosong, `db:setup` dan Docker Compose gagal start.
+- Transport HTTPS dijamin oleh Cloudflare Tunnel; container hanya dengar di `127.0.0.1`.
 
-Untuk produksi, tetap tambahkan HTTPS/domain (misal lewat reverse proxy) — belum disiapkan di repo ini.
+### Ganti password akun yang sudah ada
+
+```bash
+docker compose exec backend npm run db:password -- owner 'PasswordOwnerYangKuat!'
+docker compose exec backend npm run db:password -- 25312002 'PasswordKaryawanYangKuat!'
+```
 
 ## Test & CI
 
 ```bash
 cd Backend
 npm test          # unit test + test API (test API otomatis di-skip)
-npm run test:api  # test API, harus ada server yang berjalan
+TEST_OWNER_PASSWORD='password-owner' npm run test:api  # butuh server berjalan
 ```
 
 `.github/workflows/ci.yml` otomatis menjalankan unit test, `npm audit --omit=dev`,

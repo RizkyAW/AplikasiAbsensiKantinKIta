@@ -83,16 +83,23 @@ Cek: `http://localhost:3000/api/health` → harus balas `"Server dan database OK
 
 ### Akun awal
 
-| Role | Username | Password |
-|---|---|---|
-| Owner | `owner` | `owner123` |
-| Karyawan | `25312002` | `12345678` |
-| Karyawan | `25312003` … `25312007` | `12345678` |
+Tidak ada password default. `db:setup` hanya jalan kalau `OWNER_SEED_PASSWORD` dan
+`EMPLOYEE_SEED_PASSWORD` diisi minimal 8 karakter di `.env`. Username bawaan:
+`owner` untuk owner, `25312002` … `25312007` untuk karyawan.
 
-> `npm run db:setup` memakai `INSERT IGNORE`, jadi aman dijalankan ulang — password yang sudah diganti tidak akan ditimpa.
->
-> Password awal bisa diganti lewat `OWNER_SEED_PASSWORD` dan `EMPLOYEE_SEED_PASSWORD`
-> di `.env` sebelum `db:setup` pertama kali dijalankan pada database kosong.
+Untuk database yang sudah berisi akun (password lama tidak akan ditimpa oleh
+`INSERT IGNORE`), ganti langsung lewat:
+
+```bash
+npm run db:password -- owner 'PasswordBaruYangKuat!'
+npm run db:password -- 25312002 'PasswordBaruYangKuat!'
+```
+
+Atau lewat Docker:
+
+```bash
+docker compose exec backend npm run db:password -- owner 'PasswordBaruYangKuat!'
+```
 
 **Catatan XAMPP:** bawaan XAMPP adalah `DB_USER=root`, `DB_PASSWORD=` (kosong), port `3306`. Itu nilai yang sudah dipakai di `.env` mesin ini. Kalau MySQL kamu pakai password, edit `DB_PASSWORD` lalu jalankan ulang `npm run db:setup`.
 
@@ -159,7 +166,7 @@ Authorization: Bearer <token dari /api/auth/login>
 ```bash
 curl -X POST http://localhost:3000/api/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"owner","password":"owner123"}'
+  -d '{"username":"owner","password":"PASSWORD_DARI_ENV"}'
 ```
 
 ### Contoh clock in (JSON + foto base64 dari `<canvas>`)

@@ -4,7 +4,10 @@ const assert = require('node:assert/strict');
 const API = (process.env.TEST_API || 'http://localhost:3000/api').replace(/\/$/, '');
 const enabled = process.env.RUN_API_TESTS === 'true';
 const username = process.env.TEST_OWNER_USERNAME || 'owner';
-const password = process.env.TEST_OWNER_PASSWORD || 'owner123';
+const password = process.env.TEST_OWNER_PASSWORD;
+if (enabled && !password) {
+  throw new Error('TEST_OWNER_PASSWORD wajib diisi saat RUN_API_TESTS=true.');
+}
 
 test('integrasi API (butuh server + DB berjalan)', { skip: !enabled && 'set RUN_API_TESTS=true' }, async (t) => {
   await t.test('health check', async () => {
