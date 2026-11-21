@@ -1,0 +1,22 @@
+# Tambahan untuk deployment di VPS dengan domain.
+# Pakai: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Sebelum itu, isi DOMAIN dan CORS_ORIGIN=https://<domain> di file .env.
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - frontend
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?Isi DOMAIN di file .env, misalnya presensi.contoh.com}
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

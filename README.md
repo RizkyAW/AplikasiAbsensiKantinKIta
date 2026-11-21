@@ -10,10 +10,11 @@ Nama aplikasi ini diambil dari mitra kami, **Kanti Kita**.
 ├── Frontend/            # Antarmuka (HTML, CSS, JS) — terhubung ke API
 ├── Backend/             # REST API Node.js + Express + MySQL + JWT + node-cron
 │   └── test/            # Unit test + test integrasi API
-├── docker/              # Konfigurasi nginx untuk frontend
+├── docker/              # Konfigurasi nginx + Caddy (HTTPS)
 ├── scripts/backup.sh    # Backup database + foto otomatis
 ├── .github/workflows/   # CI: unit test, audit, smoke test Docker
-├── docker-compose.yml   # MySQL + backend + frontend dalam satu perintah
+├── docker-compose.yml   # MySQL + backend + frontend
+├── docker-compose.prod.yml # Tambahan Caddy + HTTPS untuk VPS
 └── .env.example         # Contoh konfigurasi Docker Compose
 ```
 
@@ -129,6 +130,65 @@ alamat lain, set sebelum `script.js` dimuat:
 
 Saat frontend di-serve lewat nginx (Docker), API memakai path relatif `/api` dan
 nginx meneruskannya ke container backend — jadi tidak perlu hardcode alamat.
+
+## Deploy ke VPS + domain (HTTPS otomatis)
+
+Butuh: VPS Ubuntu 22.04/24.04 (minimal 2 GB RAM disarankan), domain, dan akses root.
+
+1. **Arahkan DNS** di registrar (ganti IP dengan IP VPS kamu):
+
+   | Type | Name | Value |
+   |---|---|---|
+   | A | `@` | `IP_VPS` |
+   | A | `www` | `IP_VPS` |
+
+   Cek propagasi dengan `dig domainkamu +short`.
+
+2. **Pasang Docker & Git di VPS:**
+
+   ```bash
+   curl -fsSL https://get.docker.com | sh
+   apt install -y git
+   ```
+
+3. **Clone repo & isi `.env`:**
+
+   ```bash
+   git clone https://github.com/RizkyAW/AplikasiAbsensiKantinKIta.git
+   cd AplikasiAbsensiKantinKIta
+   cp .env.example .env
+   ```
+
+   Edit `.env`, yang wajib diubah:
+
+   ```env
+   DOMAIN=presensi.domainkamu.com
+   CORS_ORIGIN=https://presensi.domainkamu.com
+   BIND_HOST=127.0.0.1
+   MYSQL_ROOT_PASSWORD=password-kuat
+   JWT_SECRET=kunci-acak-panjang
+   OWNER_SEED_PASSWORD=password-owner-baru
+   EMPLOYEE_SEED_PASSWORD=password-karyawan-baru
+   ```
+
+   `BIND_HOST=127.0.0.1` supaya MySQL/API/frontend tidak terekspos langsung; Caddy yang membuka port 80/443.
+
+4. **Kalau mau bawa data lama dari XAMPP**, lakukan langkah dump/import di atas **sebelum** menjalankan backend (lihat bagian *Pindah data lama dari XAMPP ke Docker*).
+
+5. **Jalankan stack production:**
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+   docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
+   ```
+
+   Buka `https://presensi.domainkamu.com`. Caddy otomatis mengambil sertifikat Let's Encrypt; sertifikat tersimpan di volume `caddy_data` (jangan dihapus).
+
+6. **Firewall:** buka port 22, 80, dan 443.
+
+   ```bash
+   ufw allow 22,80,443/tcp
+   ```
 
 ## Keamanan
 

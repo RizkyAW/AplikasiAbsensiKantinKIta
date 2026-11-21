@@ -11,7 +11,7 @@ services:
       TZ: ${TZ:-Asia/Jakarta}
     ports:
       # 3307 di host supaya tidak bentrok dengan MySQL/XAMPP (3306)
-      - "${MYSQL_PORT:-3307}:3306"
+      - "${BIND_HOST:-0.0.0.0}:${MYSQL_PORT:-3307}:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
@@ -52,7 +52,7 @@ services:
       CATCHUP_CRON: ${CATCHUP_CRON:-10 0 * * *}
       DISABLE_CRON: ${DISABLE_CRON:-false}
     ports:
-      - "${BACKEND_PORT:-3000}:3000"
+      - "${BIND_HOST:-0.0.0.0}:${BACKEND_PORT:-3000}:3000"
     volumes:
       - uploads_data:/app/uploads
     healthcheck:
@@ -73,7 +73,7 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "${FRONTEND_PORT:-8080}:80"
+      - "${BIND_HOST:-0.0.0.0}:${FRONTEND_PORT:-8080}:80"
     volumes:
       - ./Frontend:/usr/share/nginx/html:ro
       - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
