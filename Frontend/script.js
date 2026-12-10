@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Presensi Kanti Kita — script.js (TERHUBUNG KE BACKEND API)
+   Presensi Kantin Kita — script.js (TERHUBUNG KE BACKEND API)
    Struktur: 1) Ikon  2) Konfigurasi & state  3) Helper/API  4) Komponen
              5) Layar  6) Render  7) Data loader  8) Aksi & event
    ========================================================================== */
@@ -36,7 +36,7 @@
   const ORIGIN = API.replace(/\/api$/, '') || location.origin;
   const TOKEN_KEY = 'presensi_token';
 
-  const WORKPLACE = 'Kanti Kita';
+  const WORKPLACE = 'Kantin Kita';
   const MONTHS = 3; // bulan ini + 2 bulan sebelumnya
 
   const TABS = {
@@ -362,7 +362,7 @@
     login: () => `
       <div style="text-align:center;margin-top:40px">
         <div class="av" style="width:56px;height:56px;border-radius:16px;margin:0 auto 12px">${ICON.clock}</div>
-        <h1 style="letter-spacing:.5px;font-size:20px">PRESENSI KANTI KITA</h1>
+        <h1 style="letter-spacing:.5px;font-size:20px">PRESENSI KANTIN KITA</h1>
         <p class="mut sm" style="margin-top:4px">Sistem absensi karyawan digital</p>
       </div>
       <h1 style="margin:40px 0 4px;font-size:18px">Selamat datang! 👋</h1>
@@ -373,7 +373,7 @@
         <label><input type="checkbox" checked style="accent-color:#2563eb"> Ingat saya</label>
       </div>
       <button class="btn" data-act="login">Masuk ke dashboard</button>
-      <p class="mut sm" style="text-align:center;margin-top:36px">Presensi Kanti Kita • Mobile</p>`,
+      <p class="mut sm" style="text-align:center;margin-top:36px">Presensi Kantin Kita • Mobile</p>`,
 
     home: () => {
       const user = state.user;
@@ -1087,11 +1087,20 @@
     if (e.target.id === 'camfile' && e.target.files[0]) loadPhotoFile(e.target.files[0]);
   });
 
+  function updateStatusTime() {
+    const el = document.getElementById('statusTime');
+    if (!el) return;
+    const now = new Date();
+    el.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  }
+
   setInterval(tick, 1000);
+  setInterval(updateStatusTime, 1000);
 
   /* BOOT ------------------------------------------------------------------- */
   (async () => {
     initOverlays();
+    updateStatusTime();
     if (state.token) {
       try {
         state.user = (await api('/auth/me')).data.user;

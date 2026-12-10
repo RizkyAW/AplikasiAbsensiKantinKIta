@@ -66,7 +66,7 @@ function sanitizeUser(row) {
     role: row.role,
     email: row.email || '',
     wa: row.wa || '',
-    workplace: row.workplace || 'Kanti Kita',
+    workplace: row.workplace || 'Kantin Kita',
     active: Boolean(row.active)
   };
 }

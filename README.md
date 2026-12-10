@@ -1,7 +1,7 @@
-# Presensi Kanti Kita
+# Presensi Kantin Kita
 
 Sistem absensi digital karyawan (mobile-first) dengan dua peran: **karyawan** dan **owner**.
-Nama aplikasi ini diambil dari mitra kami, **Kanti Kita**.
+Nama aplikasi ini diambil dari mitra kami, **Kantin Kita**.
 
 ## Isi repositori
 
@@ -116,7 +116,7 @@ docker compose exec -T mysql sh -c \
   'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" presensi_kanti_kita' < backup-presensi_io.sql
 
 # 4) Baru nyalakan backend + frontend. db:setup akan menambah akun yang belum ada
-#    dan mengubah label tempat kerja lama "Kantin KIta" jadi "Kanti Kita".
+#    dan mengubah label tempat kerja lama "Kantin KIta"/"Kanti Kita" jadi "Kantin Kita".
 docker compose up -d --build
 ```
 

@@ -13,7 +13,7 @@ const baseUsers = require('./seedUsers');
 const { readPasswordMap, resolvePassword } = require('./passwords');
 
 const DB_NAME = process.env.DB_NAME || 'presensi_kanti_kita';
-const WORKPLACE = 'Kanti Kita';
+const WORKPLACE = 'Kantin Kita';
 
 async function connect() {
   return mysql.createConnection({
@@ -91,12 +91,12 @@ async function seedUsers(conn) {
 
 // Sekali migrate nama tempat kerja lama ke branding baru (aman dijalankan ulang).
 async function refreshWorkplace(conn) {
-  // Schema lama hasil dump masih menyimpan DEFAULT 'Kantin KIta', jadi ikut diubah.
+  // Schema lama hasil dump masih menyimpan DEFAULT typo lama, jadi ikut diubah.
   await conn.query(
     `ALTER TABLE users MODIFY COLUMN workplace VARCHAR(100) NOT NULL DEFAULT '${WORKPLACE}'`
   );
   const [result] = await conn.execute(
-    "UPDATE users SET workplace = ? WHERE workplace IN ('Kantin KIta', 'Kantin Kita')",
+    "UPDATE users SET workplace = ? WHERE workplace IN ('Kantin KIta', 'Kanti Kita', 'Kantin Kita')",
     [WORKPLACE]
   );
   if (result.affectedRows) console.log(`[db] ${result.affectedRows} tempat kerja diperbarui jadi "${WORKPLACE}".`);

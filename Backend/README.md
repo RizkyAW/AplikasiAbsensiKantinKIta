@@ -1,4 +1,4 @@
-# Presensi Kanti Kita — Backend API
+# Presensi Kantin Kita — Backend API
 
 Backend untuk aplikasi presensi karyawan: **Node.js + Express + MySQL**, login dengan **bcrypt + JWT**, clock in/out dengan foto, rekap owner, CRUD karyawan, dan **cron** untuk menandai "tidak hadir".
 
@@ -128,7 +128,7 @@ menghapus kolom lama `position` di database yang masih memilikinya.
 
 Nama database sekarang `presensi_kanti_kita`. Kalau kamu masih punya data lama di
 `presensi_io`, ikuti langkah dump/import di [`README.md`](../README.md#pindah-data-lama-dari-xampp-ke-docker). Saat `db:setup` dijalankan, label tempat kerja lama
-`Kantin KIta` otomatis diperbarui jadi `Kanti Kita`.
+`Kantin KIta`/`Kanti Kita` otomatis diperbarui jadi `Kantin Kita`.
 
 ### Test
 

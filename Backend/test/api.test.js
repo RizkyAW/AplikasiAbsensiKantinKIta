@@ -26,7 +26,7 @@ test('integrasi API (butuh server + DB berjalan)', { skip: !enabled && 'set RUN_
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.equal(body.data.user.role, 'owner');
-    assert.equal(body.data.user.workplace, 'Kanti Kita');
+    assert.equal(body.data.user.workplace, 'Kantin Kita');
     assert.ok(body.data.token);
   });
 

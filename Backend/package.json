@@ -1,7 +1,7 @@
 {
   "name": "presensi-kanti-kita-backend",
   "version": "1.0.0",
-  "description": "Backend API Presensi Kanti Kita — Node.js, Express, MySQL, JWT, Cron",
+  "description": "Backend API Presensi Kantin Kita — Node.js, Express, MySQL, JWT, Cron",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
