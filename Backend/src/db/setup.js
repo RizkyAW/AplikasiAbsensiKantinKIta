@@ -9,34 +9,13 @@ const path = require('path');
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
 const { todayWIB, addDays, monthRange, currentMonth } = require('../utils/time');
+const baseUsers = require('./seedUsers');
+const { readPasswordMap, resolvePassword } = require('./passwords');
 
 const DB_NAME = process.env.DB_NAME || 'presensi_kanti_kita';
 const WORKPLACE = 'Kanti Kita';
 
-// Tidak ada password default. Seed hanya jalan kalau password disediakan lewat .env.
-function readSeedPasswords() {
-  const result = {};
-  for (const key of ['OWNER_SEED_PASSWORD', 'EMPLOYEE_SEED_PASSWORD']) {
-    const value = process.env[key];
-    if (!value || value.length < 8) {
-      throw new Error(`${key} wajib diisi minimal 8 karakter di .env sebelum db:setup.`);
-    }
-    result[key] = value;
-  }
-  return result;
-}
-
-const baseUsers = [
-  { id: 'owner', name: 'Budi Santoso', position: 'Owner • Pemilik usaha', email: 'budi@contoh.com', wa: '+62 811-2345-6789', role: 'owner' },
-  { id: '25312002', name: 'Danu Wirya', position: 'Kasir', email: 'danuwirya@teknokrat.ac.id', wa: '+62 812-3456-7890', role: 'karyawan' },
-  { id: '25312003', name: 'Siti Rahmawati', position: 'Koki', email: '', wa: '', role: 'karyawan' },
-  { id: '25312004', name: 'Agus Prasetyo', position: 'Pelayan', email: '', wa: '', role: 'karyawan' },
-  { id: '25312005', name: 'Maya Lestari', position: 'Barista', email: '', wa: '', role: 'karyawan' },
-  { id: '25312006', name: 'Rendi Saputra', position: 'Pelayan', email: '', wa: '', role: 'karyawan' },
-  { id: '25312007', name: 'Putri Anggraini', position: 'Asisten dapur', email: '', wa: '', role: 'karyawan' }
-];
-
-async function connect(createDb) {
+async function connect() {
   return mysql.createConnection({
     host: process.env.DB_HOST || '127.0.0.1',
     port: Number(process.env.DB_PORT) || 3306,
@@ -60,15 +39,50 @@ async function applySchema(conn) {
   console.log('[db] Tabel users dan presensi siap.');
 }
 
-async function seedUsers(conn, passwords) {
+// Kolom "position" (Jabatan) sudah tidak dipakai. Hapus dari database lama
+// supaya INSERT tanpa kolom itu tidak gagal karena NOT NULL tanpa default.
+async function dropLegacyColumns(conn) {
+  const [rows] = await conn.execute(
+    `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'users' AND COLUMN_NAME = 'position'`,
+    [DB_NAME]
+  );
+  if (rows.length) {
+    await conn.query('ALTER TABLE users DROP COLUMN position');
+    console.log('[db] Kolom lama "position" dihapus.');
+  }
+}
+
+async function seedUsers(conn) {
+  const [rows] = await conn.query('SELECT id FROM users');
+  const existing = new Set(rows.map((r) => r.id));
+
+  // Jangan buat baris baru kalau akun masih ada di ID lama. Migrasi ID
+  // dilakukan oleh `npm run db:sync-users`, bukan oleh seed.
+  const missing = baseUsers.filter((u) => {
+    if (existing.has(u.id)) return false;
+    if (u.oldId && existing.has(u.oldId)) return false;
+    return true;
+  });
+  if (!missing.length) {
+    console.log('[db] Semua akun awal sudah ada; seed user dilewati.');
+    return;
+  }
+
+  const passwordMap = readPasswordMap();
+  const fallbacks = {
+    owner: process.env.OWNER_SEED_PASSWORD,
+    karyawan: process.env.EMPLOYEE_SEED_PASSWORD
+  };
+
   let added = 0;
-  for (const u of baseUsers) {
-    const plain = u.role === 'owner' ? passwords.OWNER_SEED_PASSWORD : passwords.EMPLOYEE_SEED_PASSWORD;
+  for (const u of missing) {
+    const plain = resolvePassword(u, passwordMap, fallbacks[u.role] || fallbacks.karyawan);
     const hash = await bcrypt.hash(plain, 10);
     const [result] = await conn.execute(
-      `INSERT IGNORE INTO users (id, name, position, email, wa, role, password_hash, active)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
-      [u.id, u.name, u.position, u.email || null, u.wa || null, u.role, hash]
+      `INSERT IGNORE INTO users (id, name, email, wa, role, password_hash, active)
+       VALUES (?, ?, ?, ?, ?, ?, 1)`,
+      [u.id, u.name, u.email || null, u.wa || null, u.role, hash]
     );
     added += result.affectedRows;
   }
@@ -126,7 +140,6 @@ async function seedDemoPresensi(conn) {
 }
 
 async function main() {
-  const passwords = readSeedPasswords();
   const seedOnly = process.argv.includes('--seed-only');
   const withDemo = process.argv.includes('--demo');
   const conn = await connect();
@@ -134,10 +147,11 @@ async function main() {
   try {
     await createDatabase(conn);
     if (!seedOnly) await applySchema(conn);
-    await seedUsers(conn, passwords);
+    await dropLegacyColumns(conn);
+    await seedUsers(conn);
     await refreshWorkplace(conn);
     if (withDemo) await seedDemoPresensi(conn);
-    console.log('[db] Selesai. Password akun awal diambil dari .env (tidak ditampilkan).');
+    console.log('[db] Selesai. Password akun awal diambil dari credentials.local.json / .env (tidak ditampilkan).');
   } finally {
     await conn.end();
   }

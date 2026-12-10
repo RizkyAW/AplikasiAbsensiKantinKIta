@@ -332,7 +332,7 @@
       ${right}
     </div>`;
 
-  const rowSub = (s, r) => `${esc(s.position || 'Karyawan')} • ${
+  const rowSub = (s, r) => `${esc(s.id)} • ${
     r.clockIn
       ? `${esc(r.clockIn)} – ${r.clockOut ? esc(r.clockOut) : 'bekerja'}`
       : r.status === 'absent' ? 'Tidak ada presensi' : 'Belum presensi'
@@ -577,7 +577,7 @@
     staff: () => {
       const o = state.owner;
       const detail = state.owner.detail;
-      const s = detail?.employee || { id: '', name: '…', position: '', active: false };
+      const s = detail?.employee || { id: '', name: '…', active: false };
       const t = detail?.summary;
       const stats = detail?.stats || { ok: 0, late: 0, absent: 0 };
       const records = detail?.records || [];
@@ -589,7 +589,7 @@
           <div class="av" style="width:56px;height:56px;border:2px solid #fff;font-size:16px">${initials(s.name)}</div>
           <div>
             <b style="font-size:16px">${esc(s.name)}</b>
-            <span class="sm" style="display:block;color:#bfdbfe">${esc(s.position)}</span>
+            <span class="sm" style="display:block;color:#bfdbfe">${esc(s.id)}</span>
             <span class="tag ${s.active ? 't-ok' : 't-mut'}" style="display:inline-block;margin-top:6px">${s.active ? 'Aktif' : 'Nonaktif'} / ${esc(s.id)}</span>
           </div>
         </div>
@@ -634,7 +634,7 @@
               <div class="av" style="width:36px;height:36px;font-size:12px">${initials(s.name)}</div>
               <div style="flex:1">
                 <b>${esc(s.name)}</b>
-                <span class="mut sm">${esc(s.position)} • ${esc(s.id)}</span>
+                <span class="mut sm">${esc(s.id)}</span>
               </div>
               <span class="tag t-${s.active ? 'ok' : 'mut'}">${s.active ? 'Aktif' : 'Nonaktif'}</span>
             </div>`).join('')
@@ -646,13 +646,12 @@
       const f = state.form;
       const edit = f.mode === 'edit';
       const s = edit
-        ? (f.data || { id: f.id, name: '', position: '', active: true })
-        : { id: '', name: '', position: '' };
+        ? (f.data || { id: f.id, name: '', active: true })
+        : { id: '', name: '' };
       return `
         ${header(edit ? 'Edit karyawan' : 'Tambah karyawan', 'kelola')}
         ${field('sid', 'ID / NIP', s.id, { readonly: edit, autocomplete: 'off' })}
         ${field('sn', 'NAMA LENGKAP', s.name)}
-        ${field('sr', 'JABATAN', s.position)}
         ${field('sp', edit ? 'PASSWORD BARU (KOSONGKAN JIKA TIDAK DIGANTI)' : 'PASSWORD AWAL', '', { type: 'password', autocomplete: 'new-password' })}
         <button class="btn" style="margin-top:28px" data-act="saveStaff">Simpan</button>
         ${edit ? `<button class="btn alt" style="margin-top:10px;color:#f87171" data-act="toggleStaff">${s.active === false ? 'Aktifkan kembali' : 'Nonaktifkan karyawan'}</button>` : ''}`;
@@ -666,7 +665,6 @@
           <div class="av" style="width:56px;height:56px;border:2px solid #fff;font-size:16px">${initials(u.name)}</div>
           <div>
             <b style="font-size:16px">${esc(u.name)}</b>
-            <span class="sm" style="display:block;color:#bfdbfe">${esc(u.position)}</span>
             <span class="tag t-ok" style="display:inline-block;margin-top:6px">Aktif / ${esc(u.id)}</span>
           </div>
         </div>
@@ -934,11 +932,10 @@
     saveStaff() {
       const f = state.form;
       const name = $('sn').value.trim();
-      const position = $('sr').value.trim();
       const pass = $('sp').value;
       const id = $('sid').value.trim().toLowerCase();
 
-      if (!name || !position) { toast('Nama dan jabatan wajib diisi'); return false; }
+      if (!name) { toast('Nama wajib diisi'); return false; }
       if (pass && pass.length < 6) { toast('Password minimal 6 karakter'); return false; }
       if (f.mode === 'add') {
         if (!/^[a-z0-9]+$/.test(id)) { toast('ID hanya huruf dan angka'); return false; }
@@ -948,12 +945,12 @@
       (async () => {
         try {
           if (f.mode === 'add') {
-            await api('/employees', { method: 'POST', body: { id, name, position, password: pass } });
+            await api('/employees', { method: 'POST', body: { id, name, password: pass } });
             toast('Karyawan ditambahkan');
           } else {
             await api(`/employees/${encodeURIComponent(f.id)}`, {
               method: 'PUT',
-              body: { name, position, ...(pass ? { password: pass } : {}) }
+              body: { name, ...(pass ? { password: pass } : {}) }
             });
             toast('Perubahan disimpan');
           }

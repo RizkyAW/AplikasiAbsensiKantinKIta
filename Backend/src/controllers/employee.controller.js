@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 const { pool } = require('../config/db');
 const { asyncHandler, badRequest, notFound, conflict } = require('../utils/errors');
 
-const COLUMNS = 'id, name, position, email, wa, role, active, created_at, updated_at';
+const COLUMNS = 'id, name, email, wa, role, active, created_at, updated_at';
 
 function cleanString(value, fallback = '') {
   return String(value == null ? fallback : value).trim();
@@ -12,7 +12,6 @@ function shape(row) {
   return {
     id: row.id,
     name: row.name,
-    position: row.position,
     email: row.email || '',
     wa: row.wa || '',
     role: row.role,
@@ -43,7 +42,6 @@ const getOne = asyncHandler(async (req, res) => {
 const create = asyncHandler(async (req, res) => {
   const id = cleanString(req.body.id || req.body.nip).toLowerCase();
   const name = cleanString(req.body.name);
-  const position = cleanString(req.body.position || req.body.role || 'Karyawan') || 'Karyawan';
   const email = cleanString(req.body.email) || null;
   const wa = cleanString(req.body.wa) || null;
   const password = String(req.body.password || '');
@@ -56,9 +54,9 @@ const create = asyncHandler(async (req, res) => {
   if (dup.length) throw conflict('ID/NIP sudah dipakai.');
 
   await pool.execute(
-    `INSERT INTO users (id, name, position, email, wa, role, password_hash, active)
-     VALUES (?, ?, ?, ?, ?, 'karyawan', ?, 1)`,
-    [id, name, position, email, wa, await bcrypt.hash(password, 10)]
+    `INSERT INTO users (id, name, email, wa, role, password_hash, active)
+     VALUES (?, ?, ?, ?, 'karyawan', ?, 1)`,
+    [id, name, email, wa, await bcrypt.hash(password, 10)]
   );
 
   const [rows] = await pool.execute(`SELECT ${COLUMNS} FROM users WHERE id = ?`, [id]);
@@ -78,7 +76,6 @@ const update = asyncHandler(async (req, res) => {
 
   const before = found[0];
   const name = cleanString(req.body.name, before.name);
-  const position = cleanString(req.body.position || req.body.role, before.position) || before.position;
   const email = req.body.email !== undefined ? (cleanString(req.body.email) || null) : before.email;
   const wa = req.body.wa !== undefined ? (cleanString(req.body.wa) || null) : before.wa;
   const password = String(req.body.password || '');
@@ -88,9 +85,9 @@ const update = asyncHandler(async (req, res) => {
   const hash = password ? await bcrypt.hash(password, 10) : before.password_hash;
 
   await pool.execute(
-    `UPDATE users SET name = ?, position = ?, email = ?, wa = ?, password_hash = ?
+    `UPDATE users SET name = ?, email = ?, wa = ?, password_hash = ?
      WHERE id = ?`,
-    [name, position, email, wa, hash, id]
+    [name, email, wa, hash, id]
   );
 
   // Status aktif tidak diubah lewat PUT; pakai PATCH /:id/active.

@@ -41,8 +41,10 @@ services:
       JWT_EXPIRES: ${JWT_EXPIRES:-7d}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
       TRUST_PROXY: 'true'
-      OWNER_SEED_PASSWORD: ${OWNER_SEED_PASSWORD:?Isi OWNER_SEED_PASSWORD di .env (minimal 8 karakter)}
-      EMPLOYEE_SEED_PASSWORD: ${EMPLOYEE_SEED_PASSWORD:?Isi EMPLOYEE_SEED_PASSWORD di .env (minimal 8 karakter)}
+      # Opsional: hanya dipakai saat membuat akun yang belum ada. Password unik
+      # per user dibaca dari credentials.local.json lewat `db:sync-users`.
+      OWNER_SEED_PASSWORD: ${OWNER_SEED_PASSWORD:-}
+      EMPLOYEE_SEED_PASSWORD: ${EMPLOYEE_SEED_PASSWORD:-}
       TZ: ${TZ:-Asia/Jakarta}
       OPEN_FROM_MINUTES: ${OPEN_FROM_MINUTES:-480}
       LATE_AFTER_MINUTES: ${LATE_AFTER_MINUTES:-600}

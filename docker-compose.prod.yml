@@ -8,6 +8,7 @@
 #   BIND_HOST=127.0.0.1
 #   CORS_ORIGIN=https://presensi-kk.my.id
 #   CLOUDFLARE_TUNNEL_TOKEN=<token dari dashboard Cloudflare>
+# Opsional (hanya untuk akun baru; password unik per user lewat credentials.local.json):
 #   OWNER_SEED_PASSWORD=<password owner, min. 8 karakter>
 #   EMPLOYEE_SEED_PASSWORD=<password karyawan, min. 8 karakter>
 #

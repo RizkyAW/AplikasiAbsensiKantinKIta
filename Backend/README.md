@@ -26,7 +26,11 @@ Backend/
 │   │   └── employee.controller.js
 │   ├── db/
 │   │   ├── schema.sql          # tabel users + presensi
-│   │   └── setup.js            # pembuat DB + data awal
+│   │   ├── seedUsers.js        # daftar akun awal (tanpa password)
+│   │   ├── passwords.js        # baca credentials.local.json
+│   │   ├── setup.js            # pembuat DB + data awal
+│   │   ├── syncUsers.js        # sinkron akun + ganti NIM/password
+│   │   └── resetPassword.js    # ganti password satu akun
 │   ├── jobs/cron.js            # B8: tandai tidak hadir otomatis
 │   ├── middleware/
 │   │   ├── auth.js             # verifikasi JWT + role owner
@@ -81,25 +85,44 @@ npm start
 
 Cek: `http://localhost:3000/api/health` → harus balas `"Server dan database OK."`
 
-### Akun awal
+### Akun awal & password per user
 
-Tidak ada password default. `db:setup` hanya jalan kalau `OWNER_SEED_PASSWORD` dan
-`EMPLOYEE_SEED_PASSWORD` diisi minimal 8 karakter di `.env`. Username bawaan:
-`owner` untuk owner, `25312002` … `25312007` untuk karyawan.
+Daftar akun diatur di `src/db/seedUsers.js`. **Password tidak disimpan di git** —
+salin template lalu isi password tiap user:
 
-Untuk database yang sudah berisi akun (password lama tidak akan ditimpa oleh
-`INSERT IGNORE`), ganti langsung lewat:
+```bash
+cp credentials.local.example.json credentials.local.json
+# edit credentials.local.json: { "owner": "...", "NIM": "...", ... }
+```
+
+`credentials.local.json` sudah masuk `.gitignore`, jadi tidak akan ter-commit.
+
+- **Instalasi baru:** `npm run db:setup` membuat akun memakai password dari file itu.
+- **Database yang sudah berjalan:** `npm run db:sync-users` memperbarui nama/email/WA/
+  role dan mengganti password. Untuk mengganti NIM, isi `oldId` (NIM lama) dan `id`
+  (NIM baru) di `seedUsers.js`; riwayat presensi ikut pindah karena FK
+  `ON UPDATE CASCADE`.
+- `npm run db:sync-users -- --dry-run` melihat rencana tanpa mengubah data.
+- `npm run db:sync-users -- --wipe-history` menghapus riwayat presensi user yang ada
+  di daftar seed (berguna sebelum NIM lama dipakai orang baru).
+- Kalau `credentials.local.json` tidak ada, seed memakai fallback
+  `OWNER_SEED_PASSWORD` / `EMPLOYEE_SEED_PASSWORD` di `.env` (mis. untuk CI).
+
+Ganti password satu akun saja tanpa file:
 
 ```bash
 npm run db:password -- owner 'PasswordBaruYangKuat!'
-npm run db:password -- 25312002 'PasswordBaruYangKuat!'
 ```
 
-Atau lewat Docker:
+Di server yang berjalan lewat Docker, salin file lalu jalankan di container:
 
 ```bash
-docker compose exec backend npm run db:password -- owner 'PasswordBaruYangKuat!'
+docker compose cp Backend/credentials.local.json backend:/app/credentials.local.json
+docker compose exec backend npm run db:sync-users
 ```
+
+Field **Jabatan/position** sudah dihapus dari aplikasi. `db:setup` otomatis
+menghapus kolom lama `position` di database yang masih memilikinya.
 
 **Catatan XAMPP:** bawaan XAMPP adalah `DB_USER=root`, `DB_PASSWORD=` (kosong), port `3306`. Itu nilai yang sudah dipakai di `.env` mesin ini. Kalau MySQL kamu pakai password, edit `DB_PASSWORD` lalu jalankan ulang `npm run db:setup`.
 

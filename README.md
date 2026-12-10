@@ -42,10 +42,10 @@ Backend otomatis menjalankan `npm run db:setup` setiap kali container start
 (tabel + akun awal dibuat memakai `INSERT IGNORE`, aman diulang).
 
 **Tidak ada password default.** Isi `OWNER_SEED_PASSWORD` dan
-`EMPLOYEE_SEED_PASSWORD` di `.env` (minimal 8 karakter) sebelum container
-pertama kali jalan. Kalau database sudah berisi akun lama, ganti lewat
-`docker compose exec backend npm run db:password -- owner <password-baru>`
-(lihat bagian *Ganti password akun*). Tidak ada keterangan akun demo di UI login.
+`EMPLOYEE_SEED_PASSWORD` di `.env` (minimal 8 karakter) untuk instalasi baru.
+Untuk password unik per user, isi `Backend/credentials.local.json` (gitignored)
+dan jalankan sync (lihat bagian *Ganti password akun*). Tidak ada keterangan akun
+demo di UI login.
 
 Perintah yang berguna:
 
@@ -56,18 +56,46 @@ docker compose down                # stop container, VOLUME TETAP ada
 docker compose down -v             # HATI-HATI: hapus semua data MySQL & foto
 ```
 
-### Ganti password akun
+### Ganti password & data akun
 
-Untuk database yang sudah ada (`INSERT IGNORE` tidak menimpa password lama):
+Daftar akun ada di `Backend/src/db/seedUsers.js` (tanpa password). Password unik
+per user disimpan di `Backend/credentials.local.json` yang sudah di-gitignore:
+
+```bash
+cd Backend
+cp credentials.local.example.json credentials.local.json
+# edit: { "owner": "...", "NIM": "...", ... } (minimal 8 karakter)
+```
+
+Terapkan ke database yang sudah berjalan (nama/email/WA/role + password, dan
+pemetaan NIM lama → baru lewat `oldId`):
+
+```bash
+# dari dalam folder Backend, dengan akses ke MySQL
+npm run db:sync-users -- --dry-run   # lihat rencana
+npm run db:sync-users                # terapkan
+```
+
+Atau lewat Docker:
+
+```bash
+docker compose cp Backend/credentials.local.json backend:/app/credentials.local.json
+docker compose exec backend npm run db:sync-users -- --dry-run
+docker compose exec backend npm run db:sync-users
+```
+
+Opsional `-- --wipe-history` menghapus riwayat presensi user yang ada di daftar
+seed (pakai sebelum NIM dummy dipakai orang baru). Mengganti ID memakai
+`ON UPDATE CASCADE`, jadi riwayat presensi ikut pindah.
+
+Ganti password satu akun saja tanpa file:
 
 ```bash
 docker compose exec backend npm run db:password -- owner 'PasswordOwnerYangKuat!'
-docker compose exec backend npm run db:password -- 25312002 'PasswordKaryawanYangKuat!'
-# ulangi untuk 25312003 … 25312007
 ```
 
-Atau kalau jalankan backend tanpa Docker: `cd Backend && npm run db:password -- owner '...'`.
-Password minimal 8 karakter dan tidak dicetak ke log.
+Password minimal 8 karakter dan tidak dicetak ke log. Kolom **Jabatan/position**
+sudah dihapus; `db:setup` membersihkan kolom lama itu saat container start.
 
 ### Pindah data lama dari XAMPP ke Docker
 
@@ -221,14 +249,16 @@ Kalau mau bawa data lama dari XAMPP, lakukan langkah dump/import di atas
 - CORS hanya mengizinkan origin yang terdaftar di `CORS_ORIGIN` (default Docker: `http://localhost:8080`). Origin lain ditolak 403.
 - Login dibatasi **10 percobaan / 10 menit per IP** (`429` + header `Retry-After`). Di balik nginx, `TRUST_PROXY=true` dipakai supaya IP asli yang terhitung.
 - Setiap request dengan JWT dicek ulang ke DB: akun nonaktif atau role yang berubah langsung ditolak, walau token masih berlaku.
-- **Tidak ada password default.** `OWNER_SEED_PASSWORD` / `EMPLOYEE_SEED_PASSWORD` wajib diisi minimal 8 karakter; kalau kosong, `db:setup` dan Docker Compose gagal start.
+- **Tidak ada password default.** Password akun dibaca dari `Backend/credentials.local.json` (gitignored) atau fallback `OWNER_SEED_PASSWORD` / `EMPLOYEE_SEED_PASSWORD`. Kalau akun baru perlu dibuat dan keduanya kosong, `db:setup` gagal dengan pesan jelas.
 - Transport HTTPS dijamin oleh Cloudflare Tunnel; container hanya dengar di `127.0.0.1`.
 
 ### Ganti password akun yang sudah ada
 
+Cara utama: isi `Backend/credentials.local.json`, lalu jalankan `db:sync-users`
+(lihat bagian *Ganti password & data akun*). Untuk satu akun saja:
+
 ```bash
 docker compose exec backend npm run db:password -- owner 'PasswordOwnerYangKuat!'
-docker compose exec backend npm run db:password -- 25312002 'PasswordKaryawanYangKuat!'
 ```
 
 ## Test & CI

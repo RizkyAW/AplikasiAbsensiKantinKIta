@@ -1,4 +1,5 @@
 .env
+Backend/credentials.local.json
 node_modules/
 */node_modules/
 Backend/uploads/*

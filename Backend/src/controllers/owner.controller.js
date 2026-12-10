@@ -6,7 +6,7 @@ const {
 } = require('../utils/time');
 
 const ACTIVE_STAFF = `
-  SELECT id, name, position FROM users
+  SELECT id, name FROM users
   WHERE role = 'karyawan' AND active = 1 ORDER BY name
 `;
 
@@ -40,7 +40,6 @@ const dashboard = asyncHandler(async (req, res) => {
     return {
       id: u.id,
       name: u.name,
-      position: u.position,
       status,
       statusLabel: STATUS_LABEL[status],
       ...timeInfo(r)
@@ -94,7 +93,6 @@ async function buildRecap(month) {
     return {
       id: u.id,
       name: u.name,
-      position: u.position,
       ok: g.ok,
       late: g.late,
       absent: g.absent,
@@ -132,7 +130,7 @@ const exportCsv = asyncHandler(async (req, res) => {
   const { start, end } = monthRange(month);
 
   const [rows] = await pool.execute(
-    `SELECT p.date, p.user_id AS id, u.name, u.position,
+    `SELECT p.date, p.user_id AS id, u.name,
             TIME_TO_SEC(p.clock_in)/60 AS inMin, TIME_TO_SEC(p.clock_out)/60 AS outMin,
             p.status
      FROM presensi p
@@ -142,7 +140,7 @@ const exportCsv = asyncHandler(async (req, res) => {
     [start, end]
   );
 
-  const header = ['Tanggal', 'ID', 'Nama', 'Jabatan', 'Jam masuk', 'Jam pulang', 'Durasi (menit)', 'Status'];
+  const header = ['Tanggal', 'ID', 'Nama', 'Jam masuk', 'Jam pulang', 'Durasi (menit)', 'Status'];
   const lines = rows.map((r) => {
     const inMin = toMinutes(r.inMin);
     const outMin = toMinutes(r.outMin);
@@ -150,7 +148,6 @@ const exportCsv = asyncHandler(async (req, res) => {
       r.date,
       r.id,
       r.name,
-      r.position,
       inMin == null ? '' : fmtMin(inMin),
       outMin == null ? '' : fmtMin(outMin),
       inMin != null && outMin != null ? Math.max(0, outMin - inMin) : '',
@@ -169,7 +166,7 @@ const employeeDetail = asyncHandler(async (req, res) => {
   const month = normalizeMonth(req.query.month);
   const { start, end } = monthRange(month);
   const [users] = await pool.execute(
-    'SELECT id, name, position, email, wa, active FROM users WHERE id = ? AND role = ?',
+    'SELECT id, name, email, wa, active FROM users WHERE id = ? AND role = ?',
     [req.params.id, 'karyawan']
   );
   if (!users.length) throw notFound('Karyawan tidak ditemukan.');

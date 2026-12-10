@@ -64,7 +64,6 @@ function sanitizeUser(row) {
     id: row.id,
     name: row.name,
     role: row.role,
-    position: row.position,
     email: row.email || '',
     wa: row.wa || '',
     workplace: row.workplace || 'Kanti Kita',
