@@ -139,6 +139,27 @@ async function seedDemoPresensi(conn) {
   console.log(`[db] ${added} baris presensi dummy ditambahkan.`);
 }
 
+// Migrasi kolom verifikasi wajah untuk database lama (schema.sql hanya
+// membuat tabel baru; kolom pada tabel presensi yang sudah ada perlu ALTER).
+async function ensureFaceSchema(conn) {
+  const wanted = [
+    ['presensi', 'face_score', 'DECIMAL(6,5) NULL AFTER photo_url'],
+    ['presensi', 'face_status',
+      "ENUM('match','mismatch','no_face','low_quality','no_enrollment','skipped') NULL AFTER face_score"]
+  ];
+  for (const [table, column, definition] of wanted) {
+    const [rows] = await conn.execute(
+      `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+      [DB_NAME, table, column]
+    );
+    if (!rows.length) {
+      await conn.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
+      console.log(`[db] Kolom ${table}.${column} ditambahkan.`);
+    }
+  }
+}
+
 async function main() {
   const seedOnly = process.argv.includes('--seed-only');
   const withDemo = process.argv.includes('--demo');
@@ -146,7 +167,10 @@ async function main() {
 
   try {
     await createDatabase(conn);
-    if (!seedOnly) await applySchema(conn);
+    if (!seedOnly) {
+      await applySchema(conn);
+      await ensureFaceSchema(conn);
+    }
     await dropLegacyColumns(conn);
     await seedUsers(conn);
     await refreshWorkplace(conn);

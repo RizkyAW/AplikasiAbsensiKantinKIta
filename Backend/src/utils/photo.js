@@ -49,14 +49,34 @@ async function savePhoto(file, userId) {
   return `/uploads/${name}`;
 }
 
-// Dipanggil controller. Melempar 400 kalau foto tidak ada / tidak valid.
-async function resolvePhoto(req, userId) {
-  if (req.file) return savePhoto(req.file, userId);
+// Ambil foto sebagai buffer tanpa menyimpan ke disk. Dipakai agar buffer yang
+// sama bisa dikirim ke face-service dan baru disimpan setelah verifikasi lolos.
+function extractPhoto(req) {
+  if (req.file) {
+    return {
+      buffer: req.file.buffer,
+      originalname: req.file.originalname || 'photo.jpg',
+      mimetype: req.file.mimetype || 'image/jpeg',
+      size: req.file.size
+    };
+  }
 
   const decoded = decodeDataUrl(req.body && req.body.photo);
-  if (decoded) return savePhoto(decoded, userId);
+  if (decoded) return decoded;
 
-  throw new AppError(400, 'Foto clock in wajib diunggah (field "photo").');
+  throw new AppError(400, 'Foto wajib diunggah (field "photo").');
 }
 
-module.exports = { uploadDir, parsePhoto, decodeDataUrl, resolvePhoto };
+// Simpan file/buffer foto ke folder uploads. Menerima objek dari extractPhoto.
+async function saveBuffer(file, userId) {
+  return savePhoto(file, userId);
+}
+
+// Dipanggil controller. Melempar 400 kalau foto tidak ada / tidak valid.
+async function resolvePhoto(req, userId) {
+  return saveBuffer(extractPhoto(req), userId);
+}
+
+module.exports = {
+  uploadDir, parsePhoto, decodeDataUrl, extractPhoto, saveBuffer, savePhoto, resolvePhoto
+};

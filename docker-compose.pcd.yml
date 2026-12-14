@@ -1,0 +1,58 @@
+# Override opsional untuk verifikasi wajah (PCD).
+#
+# Jalankan aplikasi + face-service:
+#   docker compose -f docker-compose.yml -f docker-compose.pcd.yml up -d --build
+#
+# Tanpa file ini, aplikasi tetap berjalan. Backend akan mencatat
+# decision="skipped" saat face-service tidak tersedia (FACE_FAIL_POLICY=open).
+#
+# Catatan sumber daya: face-service dibatasi 512 MB dan 1 worker. Di server
+# dengan sisa RAM ~1 GB, jalankan tanpa service lain yang berat.
+services:
+  face-service:
+    build:
+      # Context harus root repo karena Dockerfile menyalin ml/facecore.
+      context: .
+      dockerfile: ml-service/Dockerfile
+    restart: unless-stopped
+    environment:
+      FACE_VARIANT: ${FACE_VARIANT:-E3}
+      FACE_MODEL_VERSION: ${FACE_MODEL_VERSION:-lbph-2026-12-14}
+      FACE_THRESHOLD: ${FACE_THRESHOLD:-0.42}
+      FACE_SCORE_SCALE: ${FACE_SCORE_SCALE:-29.12}
+      FACE_MAX_IMAGE_SIDE: ${FACE_MAX_IMAGE_SIDE:-640}
+      FACE_CROP_SIDE: ${FACE_CROP_SIDE:-100}
+      FACE_QUALITY_BLUR_MIN: ${FACE_QUALITY_BLUR_MIN:-40}
+      FACE_QUALITY_BRIGHTNESS_MIN: ${FACE_QUALITY_BRIGHTNESS_MIN:-45}
+      FACE_QUALITY_BRIGHTNESS_MAX: ${FACE_QUALITY_BRIGHTNESS_MAX:-220}
+      FACE_MIN_FACE_PX: ${FACE_MIN_FACE_PX:-60}
+      FACE_CV_THREADS: 1
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+      TZ: ${TZ:-Asia/Jakarta}
+    # Sengaja tidak membuka port ke host: hanya backend yang boleh memanggil.
+    expose:
+      - "8000"
+    mem_limit: 512m
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  backend:
+    environment:
+      FACE_SERVICE_URL: ${FACE_SERVICE_URL:-http://face-service:8000}
+      FACE_TIMEOUT_MS: ${FACE_TIMEOUT_MS:-3000}
+      FACE_FAIL_POLICY: ${FACE_FAIL_POLICY:-open}
+      FACE_THRESHOLD: ${FACE_THRESHOLD:-0.42}
+      FACE_SCORE_SCALE: ${FACE_SCORE_SCALE:-29.12}
+      FACE_MODEL_VERSION: ${FACE_MODEL_VERSION:-lbph-2026-12-14}
+    depends_on:
+      face-service:
+        condition: service_started

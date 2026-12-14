@@ -1,0 +1,5 @@
+variant,description,scale,threshold_score,threshold_distance,dev_eer,dev_auc,dev_far,dev_frr,test_eer,test_auc,threshold_far_target,test_accuracy,test_precision,test_recall,test_f1,test_far,test_frr,test_far_at_target,test_frr_at_target,n_test_genuine,n_test_impostor,n_dev_genuine,n_dev_impostor
+E0,tanpa peningkatan kontras (grayscale + bilateral),28.2926,0.4098,40.7539,0.0612,0.9831,0.0612,0.0612,0.0952,0.967,0.415214,0.9345,0.974,0.8929,0.9317,0.0238,0.1071,0.0,0.131,84,84,196,196
+E1,histogram equalization global + bilateral,28.371,0.4125,40.4093,0.0612,0.9821,0.0612,0.0612,0.0833,0.966,0.416092,0.9345,0.962,0.9048,0.9325,0.0357,0.0952,0.0119,0.131,84,84,196,196
+E2,"CLAHE grayscale (clip=2.0, tile=8x8) + bilateral",29.1915,0.4218,40.0189,0.051,0.984,0.051,0.051,0.0714,0.9742,0.42351,0.9524,0.975,0.9286,0.9512,0.0238,0.0714,0.0238,0.0833,84,84,196,196
+E3,"CLAHE kanal L pada LAB (clip=2.0, tile=8x8) + bilateral",29.1182,0.4212,40.014,0.051,0.9839,0.051,0.051,0.0714,0.9759,0.42187,0.9524,0.9872,0.9167,0.9506,0.0119,0.0833,0.0119,0.0833,84,84,196,196

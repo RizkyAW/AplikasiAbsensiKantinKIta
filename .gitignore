@@ -7,3 +7,13 @@ Backend/uploads/*
 *.log
 .DS_Store
 backups/
+
+# PCD / face verification
+ml/data/*
+!ml/data/.gitkeep
+ml/.venv/
+ml-service/.venv/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+ml/consent/private/

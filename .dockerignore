@@ -1,0 +1,12 @@
+.git
+.gitignore
+plan
+Backend/node_modules
+Frontend
+ml/data
+ml/.venv
+ml/results
+ml-service/.venv
+**/__pycache__
+*.pyc
+*.log

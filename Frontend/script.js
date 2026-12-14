@@ -60,6 +60,24 @@
     wait:   { label: 'Belum hadir', tone: 'mut',  icon: 'clock' }
   };
 
+  // Harus sama dengan FACE_STATUS di backend dan quality gate di face-service.
+  const FACE_STATUS = {
+    match:         { label: 'Wajah cocok',           tone: 'ok' },
+    mismatch:      { label: 'Wajah tidak cocok',     tone: 'bad' },
+    no_face:       { label: 'Wajah tidak terdeteksi', tone: 'bad' },
+    low_quality:   { label: 'Kualitas foto rendah',  tone: 'warn' },
+    no_enrollment: { label: 'Belum daftar wajah',    tone: 'mut' },
+    skipped:       { label: 'Verifikasi dilewati',   tone: 'mut' }
+  };
+  const QUALITY = { blurMin: 40, brightnessMin: 45, brightnessMax: 220 };
+
+  function faceBadge(status, score) {
+    if (!status) return '';
+    const s = FACE_STATUS[status] || { label: status, tone: 'mut' };
+    const pct = score == null ? '' : ` • ${Math.round(Number(score) * 100)}%`;
+    return `<span class="tag t-${s.tone}">${esc(s.label + pct)}</span>`;
+  }
+
   const state = {
     screen: 'login',
     token: localStorage.getItem(TOKEN_KEY) || '',
@@ -81,6 +99,9 @@
     photo: null,
     stream: null,
     camError: '',
+    cameraMode: 'clockin',       // 'clockin' | 'enroll'
+    photoCheck: null,            // hasil quality gate browser
+    face: { enrolled: false, data: null, lastVerification: null },
     form: { mode: 'add', id: null, data: null },
     zoom: null,
     retry: null
@@ -161,6 +182,62 @@
     if (!p) return null;
     return /^https?:\/\//i.test(p) ? p : ORIGIN + p;
   };
+
+  // Quality gate ringan di browser (brightness + variansi Laplacian).
+  // Hasil akhir tetap diputuskan face-service; ini hanya mencegah foto jelas
+  // gagal terkirim dan menghemat kuota.
+  function photoQuality(dataUrl) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const scale = Math.min(1, 640 / Math.max(img.width, img.height));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0, w, h);
+          const { data } = ctx.getImageData(0, 0, w, h);
+
+          const gray = new Float32Array(w * h);
+          let sum = 0;
+          for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+            const g = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            gray[j] = g; sum += g;
+          }
+          const brightness = sum / (w * h);
+
+          let lapSum = 0, lapSq = 0, n = 0;
+          for (let y = 1; y < h - 1; y++) {
+            for (let x = 1; x < w - 1; x++) {
+              const i = y * w + x;
+              const v = gray[i - w] + gray[i + w] + gray[i - 1] + gray[i + 1] - 4 * gray[i];
+              lapSum += v; lapSq += v * v; n++;
+            }
+          }
+          const mean = n ? lapSum / n : 0;
+          const blur = n ? lapSq / n - mean * mean : 0;
+          const pass = blur >= QUALITY.blurMin
+            && brightness >= QUALITY.brightnessMin
+            && brightness <= QUALITY.brightnessMax;
+          const reason = brightness < QUALITY.brightnessMin ? 'Terlalu gelap'
+            : brightness > QUALITY.brightnessMax ? 'Terlalu terang'
+              : blur < QUALITY.blurMin ? 'Foto kurang tajam' : '';
+          resolve({
+            brightness: Math.round(brightness),
+            blur: Math.round(blur),
+            pass,
+            reason
+          });
+        } catch (err) {
+          reject(err);
+        }
+      };
+      img.onerror = reject;
+      img.src = dataUrl;
+    });
+  }
 
   const minStatus = (m) => (m < 480 ? 'invalid' : m > 600 ? 'late' : 'ok');
   const checkEntry = () => {
@@ -293,6 +370,7 @@
         <b>${esc(h.date)}</b>
         <span class="mut sm">In: ${esc(h.in)} • Out: ${esc(h.out)}</span>
       </div>
+      ${h.faceStatus ? faceBadge(h.faceStatus, h.faceScore) : ''}
       <span class="tag t-${h.tone}">${esc(h.label)}</span>
     </div>`;
 
@@ -346,7 +424,9 @@
       out: r.clockOut || '–',
       label: r.statusLabel || st.label,
       tone: st.tone,
-      icon: st.icon
+      icon: st.icon,
+      faceStatus: r.faceStatus || null,
+      faceScore: r.faceScore == null ? null : r.faceScore
     };
   };
 
@@ -386,6 +466,13 @@
         .toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
         .toUpperCase();
       const rows = (state.histRecent || []).filter((r) => r.date !== dayStr(0)).slice(0, 3);
+      const faceState = state.face || { enrolled: false };
+      const last = faceState.lastVerification;
+      const lastText = last
+        ? new Date(`${String(last.at).replace(' ', 'T')}`).toLocaleString('id-ID', {
+            day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+          })
+        : null;
 
       return `
         <div class="top">
@@ -415,7 +502,22 @@
           <div class="card" style="padding:14px">
             <span class="mut sm">Status hari ini</span>
             <span class="tag ${statusClass}" style="display:inline-block;margin-top:6px">${statusText}</span>
+            ${rec && rec.faceStatus ? `<span style="display:block;margin-top:6px">${faceBadge(rec.faceStatus, rec.faceScore)}</span>` : ''}
           </div>
+        </div>
+
+        <div class="card" style="padding:14px;margin-top:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+            <div>
+              <b style="font-size:13px">Verifikasi wajah</b>
+              <span class="mut sm" style="display:block;margin-top:2px">${faceState.enrolled
+                ? 'Aktif — wajah dicocokkan setiap clock in'
+                : 'Belum aktif — daftarkan wajah agar clock in diverifikasi'}</span>
+              ${lastText ? `<span class="mut sm" style="display:block;margin-top:2px">Terakhir: ${esc(FACE_STATUS[last.decision]?.label || last.decision)} • ${esc(lastText)}</span>` : ''}
+            </div>
+            <span class="tag t-${faceState.enrolled ? 'ok' : 'mut'}">${faceState.enrolled ? 'Aktif' : 'Belum'}</span>
+          </div>
+          <button class="btn alt" style="margin-top:12px" data-act="enrollFace">${faceState.enrolled ? 'Perbarui data wajah' : 'Daftarkan wajah'}</button>
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;margin:22px 0 10px">
@@ -426,7 +528,8 @@
     },
 
     kamera: () => {
-      const { photo, camError } = state;
+      const { photo, camError, cameraMode, photoCheck } = state;
+      const enrolling = cameraMode === 'enroll';
       const stage = photo
         ? `<img class="cam-view" src="${esc(photo)}" alt="Hasil foto presensi">`
         : camError
@@ -434,13 +537,23 @@
           : '<video id="cam" class="cam-view" autoplay playsinline muted></video><div class="cam-guide"></div>';
 
       const hint = photo
-        ? 'Pastikan wajah terlihat jelas, lalu kirim.'
-        : camError ? '' : 'Posisikan wajah di dalam bingkai.';
+        ? (enrolling
+            ? 'Pastikan wajah terlihat jelas dan menghadap kamera.'
+            : 'Pastikan wajah terlihat jelas, lalu kirim.')
+        : camError ? '' : (enrolling
+            ? 'Daftarkan wajah: posisikan wajah di dalam bingkai.'
+            : 'Posisikan wajah di dalam bingkai.');
+
+      const quality = photo && photoCheck
+        ? (photoCheck.pass
+            ? `<span class="tag t-ok">Foto layak • terang ${photoCheck.brightness}</span>`
+            : `<span class="tag t-warn">${esc(photoCheck.reason || 'Kualitas kurang')} • ambil ulang</span>`)
+        : '';
 
       const actions = photo
         ? `<div class="row2">
              <button class="btn alt" data-act="retake">Ulangi</button>
-             <button class="btn" data-act="send">Kirim &amp; Clock in</button>
+             <button class="btn" data-act="send"${photoCheck && !photoCheck.pass ? ' disabled' : ''}>${enrolling ? 'Simpan wajah' : 'Kirim &amp; Clock in'}</button>
            </div>`
         : camError
           ? `<div class="row2">
@@ -451,9 +564,10 @@
           : '<button class="shutter" aria-label="Ambil foto" data-act="snap"></button>';
 
       return `
-        ${header('Foto presensi', 'home')}
+        ${header(enrolling ? 'Daftarkan wajah' : 'Foto presensi', 'home')}
         <div class="cam">${stage}</div>
-        <p class="mut sm" style="text-align:center;margin:12px 0 16px;min-height:14px">${hint}</p>
+        <p class="mut sm" style="text-align:center;margin:12px 0 8px;min-height:14px">${hint}</p>
+        ${quality ? `<p style="text-align:center;margin:0 0 12px">${quality}</p>` : ''}
         ${actions}`;
     },
 
@@ -486,6 +600,7 @@
       const n = d ? d.counts : { ok: 0, late: 0, absent: 0, wait: 0 };
       const hadir = n.ok + n.late;
       const total = d ? d.total : 0;
+      const fc = d ? (d.faceCounts || {}) : {};
 
       const third = o.day ? 'absent' : 'wait';
       const items = [
@@ -528,12 +643,22 @@
           ${stat(STATUS[third].tone, n[third], STATUS[third].label)}
         </div>
 
+        <div class="card" style="padding:14px;margin-top:10px">
+          <b style="font-size:13px">Verifikasi wajah ${o.day === 0 ? 'hari ini' : 'pada tanggal ini'}</b>
+          <span class="mut sm" style="display:block;margin-top:4px">
+            Cocok ${fc.match || 0} • Tidak cocok ${fc.mismatch || 0} •
+            Dilewati ${(fc.skipped || 0) + (fc.no_enrollment || 0)} •
+            Gagal deteksi ${(fc.no_face || 0) + (fc.low_quality || 0)}
+          </span>
+        </div>
+
         <b style="display:block;margin:22px 0 10px;font-size:13px">Presensi karyawan</b>
         ${chips(items, f)}
         ${d
           ? (shown.length
               ? shown.map((r) => staffRow(r, rowSub(r, r),
-                  `<span class="tag t-${STATUS[r.status].tone}">${esc(r.statusLabel)}</span>`)).join('')
+                  `<span class="tag t-${STATUS[r.status].tone}">${esc(r.statusLabel)}</span>`
+                  + (r.faceStatus ? ` ${faceBadge(r.faceStatus, r.faceScore)}` : ''))).join('')
               : placeholder('Tidak ada karyawan pada filter ini'))
           : placeholder()}`;
     },
@@ -566,7 +691,8 @@
         ${data
           ? (per.length
               ? per.map((e) => staffRow(e,
-                  `Hadir ${e.ok + e.late} • Terlambat ${e.late} • Tidak hadir ${e.absent}`,
+                  `Hadir ${e.ok + e.late} • Terlambat ${e.late} • Tidak hadir ${e.absent}`
+                  + (e.face ? ` • Wajah cocok ${e.face.match}` : ''),
                   `<span class="mut">${ICON.chev}</span>`)).join('')
               : placeholder('Belum ada karyawan aktif'))
           : placeholder()}
@@ -611,6 +737,22 @@
             <b style="display:block;margin-top:6px;font-size:13px">${avg}</b>
           </div>
         </div>
+
+        ${(() => {
+          const f = detail && detail.face;
+          const ver = f && f.verifications ? f.verifications.slice(0, 3) : [];
+          return `
+          <div class="card" style="padding:14px;margin-top:10px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+              <b style="font-size:13px">Verifikasi wajah</b>
+              <span class="tag t-${f && f.enrolled ? 'ok' : 'mut'}">${f && f.enrolled ? 'Terdaftar' : 'Belum'}</span>
+            </div>
+            <span class="mut sm" style="display:block;margin-top:4px">${f && f.enrolled
+              ? `Model ${esc(f.enrollment.model_version)} • didaftarkan ${esc(String(f.enrollment.enrolled_at).slice(0, 10))}`
+              : 'Karyawan belum mendaftarkan wajah.'}</span>
+            ${ver.length ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${ver.map((v) => faceBadge(v.decision, v.score)).join('')}</div>` : ''}
+          </div>`;
+        })()}
 
         <b style="display:block;margin:22px 0 10px;font-size:13px">Riwayat presensi</b>
         ${detail
@@ -672,6 +814,11 @@
         <span class="lbl">PENGATURAN AKUN</span>
         <div class="card menu">
           ${menuItem({ icon: ICON.user, color: '#60a5fa', title: 'Informasi pribadi', go: 'info' })}
+          ${menuItem({
+            icon: ICON.camera, color: '#a78bfa', title: 'Data wajah',
+            sub: state.face && state.face.enrolled ? 'Aktif — terdaftar' : 'Belum terdaftar',
+            act: 'enrollFace'
+          })}
         </div>
 
         <span class="lbl">LAINNYA</span>
@@ -720,19 +867,23 @@
   }
 
   /* 7) DATA LOADER ---------------------------------------------------------- */
-  const DATA_SCREENS = new Set(['home', 'riwayat', 'dasbor', 'rekap', 'staff', 'kelola', 'form']);
+  const DATA_SCREENS = new Set(['home', 'riwayat', 'dasbor', 'rekap', 'staff', 'kelola', 'form', 'profil']);
 
   async function load() {
     if (!state.user || !DATA_SCREENS.has(state.screen)) return;
     const s = state.screen;
     try {
       if (s === 'home') {
-        const [a, b] = await Promise.all([
+        const [a, b, c] = await Promise.all([
           api('/presensi/today'),
-          api(`/presensi/history?month=${monthOf(0)}`)
+          api(`/presensi/history?month=${monthOf(0)}`),
+          api('/face/status')
         ]);
         state.today = a.data.record;
         state.histRecent = b.data.records;
+        state.face = c.data;
+      } else if (s === 'profil') {
+        state.face = (await api('/face/status')).data;
       } else if (s === 'riwayat') {
         state.hist.data = (await api(`/presensi/history?month=${monthOf(state.hist.off)}`)).data;
       } else if (s === 'dasbor') {
@@ -765,6 +916,7 @@
     if (state.screen === 'kamera' && screen !== 'kamera') {
       stopCamera();
       state.photo = null;
+      state.photoCheck = null;
       state.camError = '';
     }
     state.screen = screen;
@@ -801,6 +953,9 @@
       stopCamera();
       state.photo = null;
       state.camError = '';
+      state.cameraMode = 'clockin';
+      state.photoCheck = null;
+      state.face = { enrolled: false, data: null, lastVerification: null };
       go('login');
     },
 
@@ -808,6 +963,17 @@
       if (checkEntry() === 'invalid') return;
       state.photo = null;
       state.camError = '';
+      state.photoCheck = null;
+      state.cameraMode = 'clockin';
+      go('kamera');
+      startCamera();
+    },
+
+    enrollFace() {
+      state.photo = null;
+      state.camError = '';
+      state.photoCheck = null;
+      state.cameraMode = 'enroll';
       go('kamera');
       startCamera();
     },
@@ -824,12 +990,17 @@
       ctx.drawImage(video, 0, 0);
       state.photo = canvas.toDataURL('image/jpeg', 0.85);
       stopCamera();
+      state.photoCheck = null;
       draw();
+      photoQuality(state.photo)
+        .then((q) => { state.photoCheck = q; if (state.screen === 'kamera') draw(); })
+        .catch(() => {});
     },
 
     retake() {
       state.photo = null;
       state.camError = '';
+      state.photoCheck = null;
       draw();
       startCamera();
     },
@@ -844,17 +1015,33 @@
 
     send() {
       if (!state.photo) return;
-      if (checkEntry() === 'invalid') return go('home');
+      const enrolling = state.cameraMode === 'enroll';
+      if (!enrolling && checkEntry() === 'invalid') return go('home');
+      if (state.photoCheck && !state.photoCheck.pass) {
+        toast(`${state.photoCheck.reason || 'Kualitas foto kurang'}. Ambil ulang foto.`, 3000);
+        return;
+      }
       const photo = state.photo;
       (async () => {
         try {
+          if (enrolling) {
+            const r = await api('/face/enroll', { method: 'POST', body: { photo } });
+            state.face = { ...(state.face || {}), enrolled: true, data: r.data.enrollment };
+            state.photo = null;
+            state.photoCheck = null;
+            state.cameraMode = 'clockin';
+            go('home');
+            toast(r.message, 3200);
+            return;
+          }
           const r = await api('/presensi/clock-in', { method: 'POST', body: { photo } });
           state.today = r.data.record;
           state.photo = null;
+          state.photoCheck = null;
           go('home');
           toast(r.message, 3000);
         } catch (e) {
-          toast(e.message, 3000);
+          toast(e.message, 3200);
         }
       })();
     },
@@ -1055,7 +1242,11 @@
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
       URL.revokeObjectURL(url);
       state.photo = canvas.toDataURL('image/jpeg', 0.85);
+      state.photoCheck = null;
       draw();
+      photoQuality(state.photo)
+        .then((q) => { state.photoCheck = q; if (state.screen === 'kamera') draw(); })
+        .catch(() => {});
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);

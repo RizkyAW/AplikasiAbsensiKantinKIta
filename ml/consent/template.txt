@@ -1,0 +1,68 @@
+SURAT PERSETUJUAN (INFORMED CONSENT)
+Penggunaan Foto Wajah untuk Penelitian Verifikasi Wajah 1:1
+Proyek: Presensi Kantin Kita — Tugas Besar PCD
+
+Yang bertanda tangan di bawah ini:
+
+  Nama lengkap      : ______________________________________
+  Usia              : ______________________________________
+  Jenis kelamin     : ______________________________________
+  Peran             : [ ] Karyawan  [ ] Mahasiswa/relawan  [ ] Lain: ______
+  Nomor kontak      : ______________________________________
+
+menyatakan bahwa saya telah menerima penjelasan dan memahami hal-hal berikut:
+
+1. TUJUAN
+   Foto wajah saya dipakai hanya untuk menguji akurasi sistem verifikasi wajah
+   1:1 (memastikan wajah yang memotret adalah pemilik akun) pada aplikasi
+   presensi. Penelitian ini tidak memakai pengenalan wajah 1:N (mencari identitas
+   orang di antara banyak orang).
+
+2. DATA YANG DIAMBIL
+   - 3 (tiga) foto wajah saya dari kamera/webcam pada kondisi yang diminta
+     peneliti (mis. terang, redup, memakai kacamata bila biasa).
+   - Data turunan berupa histogram tekstur wajah (fitur LBP) dan metrik
+     kualitas foto.
+   - Saya TIDAK diminta menyerahkan KTP, NIK, atau data sensitif lain.
+
+3. CARA PENYIMPANAN
+   - Foto asli disimpan di folder lokal peneliti yang tidak diunggah ke internet
+     dan tidak di-commit ke repositori Git.
+   - Histogram dapat disimpan di database penelitian untuk keperluan evaluasi.
+   - Hasil yang dilaporkan dalam laporan/artikel hanya berupa angka agregat
+     (contoh: FAR, FRR, EER). Foto tidak ditampilkan tanpa izin terpisah.
+
+4. RISIKO
+   Risiko yang mungkin timbul sangat kecil, yaitu ketidaknyamanan saat
+   difoto. Tidak ada risiko fisik. Sistem hanya membandingkan wajah dengan
+   data wajah yang saya daftarkan sendiri.
+
+5. HAK SAYA
+   - Saya berpartisipasi secara sukarela dan boleh berhenti kapan saja.
+   - Saya boleh meminta foto dan data saya dihapus setelah pengambilan data,
+     dengan menghubungi peneliti.
+   - Saya boleh menolak menjawab atau menolak sesi foto tertentu.
+
+6. KONTAK PENELITI
+   Nama  : ______________________________________
+   Email : ______________________________________
+   WA    : ______________________________________
+
+Dengan ini saya menyatakan SETUJU / TIDAK SETUJU *) untuk berpartisipasi.
+
+  Tanggal           : ____________________
+  Tanda tangan      : ____________________
+  Nama terang       : ____________________
+
+  Saksi/peneliti    : ____________________
+
+*) Coret yang tidak perlu.
+
+-------------------------------------------------------------------------------
+Catatan peneliti (diisi setelah sesi):
+  Kode relawan     : R____
+  Tanggal sesi     : ____________________
+  Kondisi foto     : [ ] terang  [ ] redup  [ ] kacamata  [ ] lain: ______
+  Kamera           : ____________________
+  Resolusi         : ____________________
+  File tersimpan di: ml/consent/private/R____/  (tidak di-commit)
