@@ -176,15 +176,17 @@ Dari dev set Olivetti, varian E3:
 |---|---|
 | `FACE_VARIANT` | `E3` |
 | `FACE_SCORE_SCALE` | 29,1182 → dipakai **29,12** |
-| `FACE_THRESHOLD` (titik EER dev) | 0,4212 → dipakai **0,42** |
+| `FACE_THRESHOLD` (titik EER dev) | 0,4212 (EER dev); disesuaikan ke **0,41** untuk demo |
 | threshold FAR target 5% | 0,42187 |
-| FAR / FRR di test | 1,19% / 8,33% |
+| FAR / FRR di test (threshold 0,42) | 1,19% / 8,33% |
 | `FACE_FAIL_POLICY` | `open` |
 | `FACE_TIMEOUT_MS` | 3000 |
 
-Nilai ini sudah dipasang di `.env.example`, `docker-compose.pcd.yml`, dan
-default `ml-service/app.py`. Threshold **wajib dikalibrasi ulang** dengan foto
-kamera relawan karena distribusi jarak foto kantin bisa berbeda dari Olivetti.
+Nilai dipasang di `.env.example`, `docker-compose.pcd.yml`, dan default
+`ml-service/app.py`. Threshold diturunkan dari 0,42 ke **0,41** setelah
+validasi nyata terbatas (lihat bagian 8) karena genuine foto kamera nyata
+berada tepat di bawah 0,42, sementara impostor tertinggi 0,387. Ini
+penyesuaian demo, bukan kalibrasi statistik besar.
 
 ---
 
@@ -291,19 +293,59 @@ Data uji di database dan file upload sudah dibersihkan setelah pengujian.
 
 ---
 
-## 8. Batasan dan pekerjaan lanjutan
+## 8. Validasi foto nyata (terbatas)
 
-- **Belum ada foto relawan.** Kalibrasi masih dari Olivetti/LFW. Rencana:
-  10–15 relawan × 3 foto enrollment + 3 probe (normal, redup, aksesori).
-  Template consent dan panduan ada di `ml/consent/`.
-- **Threshold produksi sementara** (`0,42` / `29,12`); wajib diperbarui
-  setelah data relawan terkumpul.
+Karena keterbatasan pengambilan data, validasi nyata dilakukan kecil: **1
+subjek lengkap (R00, 3 enrollment + 3 probe) dan 7 subjek relawan (1 foto per
+orang, R01–R07)**. Foto disimpan lokal di `ml/consent/private/` (tidak di-commit).
+Hasil mentah: `ml/consent/private/validation_result.json`.
+
+Parameter sama dengan layanan: E3, `threshold=0.42`, `scale=29.12`.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Foto R00 enrollment terdeteksi/lolos quality gate | 3/3 |
+| Foto R00 probe terdeteksi/lolos quality gate | 3/3 (termasuk probe redup: blur 88,5; brightness 57,6) |
+| Foto relawan terdeteksi wajah | 6/7 (`relawan_3`: `no_face`) |
+| Foto relawan lolos quality gate | 6/7 (`relawan_5`: blur 4,88 → gagal gate; benar ditolak) |
+| Genuine R00 (probe vs template R00) | 3/3 `mismatch` pada threshold 0,42 (skor 0,4191; 0,4127; 0,4180) |
+| Impostor relawan vs R00 | 0 false accept dari 6 perbandingan valid (skor 0,332–0,387) + 1 `no_face` |
+| Impostor R00 probe vs template relawan | 0 false accept dari 18 perbandingan |
+| Impostor antar-relawan | 0 false accept dari 30 perbandingan |
+
+**Interpretasi:** tidak ada false accept (FAR 0% pada sampel ini), tetapi 3/3
+genuine probe R00 ditolak pada threshold 0,42 karena skor berada tepat di bawah
+ambang (0,413–0,419), sementara skor impostor tertinggi 0,387. Ada margin
+pemisah ~0,026. Ini konsisten dengan batasan kalibrasi Olivetti untuk foto
+kamera nyata: distribusi skor bergeser.
+
+**Keputusan:** threshold layanan ditetapkan ke **0,41** untuk demo. Pada
+threshold ini, 3/3 genuine R00 diterima dan 54/54 perbandingan impostor tetap
+ditolak. Ini **bukan** kalibrasi statistik yang kuat (hanya 1 subjek genuine
+lengkap), tetapi lebih sesuai untuk demo daripada 0,42. Perlu validasi ulang
+dengan data lebih besar.
+
+**Consent:** 7 relawan dan 1 subjek R00 menyatakan setuju fotonya dipakai untuk
+uji tugas ini. Bukti consent dicatat terpisah (tidak di-commit). Foto
+`relawan_3` (no_face) dan `relawan_5` (blur rendah) dipertahankan sebagai
+contoh kegagalan nyata; tidak ada foto pengganti.
+
+---
+
+## 9. Batasan dan pekerjaan lanjutan
+
+- **Validasi nyata masih terbatas.** Baru 1 subjek dengan probe lengkap dan 7
+  subjek impostor satu foto. Cukup untuk sanity check/deteksi impostor, belum
+  cukup untuk kalibrasi FAR/FRR produksi.
+- **Threshold demo** ditetapkan `0,41` / `29,12` (disesuaikan dari EER dev
+  Olivetti 0,4212 berdasarkan validasi nyata terbatas). Tetap perlu kalibrasi
+  dengan data lebih besar untuk produksi.
 - **Uji beban** dilakukan di mesin pengembang (4 core, RAM 13 GB), bukan
   server 1 GB. Namun pemakaian container ± 280 MB total memberi margin.
 - **Belum ada perbandingan DNN/ArcFace.** Sesuai scope yang dipotong di
   HANDOFF, ini hanya dibahas sebagai arah pengembangan.
 - **LFW bukan data produksi.** Jangan memakai angka LFW untuk mengklaim
-  akurasi aplikasi; gunakan Olivetti + validasi relawan.
+  akurasi aplikasi; gunakan Olivetti + validasi nyata terbatas.
 
 ### Checklist deliverables
 
@@ -315,11 +357,12 @@ Data uji di database dan file upload sudah dibersihkan setelah pengujian.
 - [x] Pembahasan kegagalan
 - [x] Integrasi end-to-end ke aplikasi (enroll, clock-in, audit, owner)
 - [x] Template consent + panduan capture relawan
-- [ ] Data relawan + rekalibrasi threshold produksi
+- [x] Validasi foto nyata terbatas (1 subjek lengkap + 7 relawan)
+- [ ] Kalibrasi threshold produksi dengan data lebih besar
 
 ---
 
-## 9. Cara mereproduksi
+## 10. Cara mereproduksi
 
 ```bash
 # Eksperimen

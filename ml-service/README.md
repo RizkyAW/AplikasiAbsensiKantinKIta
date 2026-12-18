@@ -26,7 +26,7 @@ docker compose -f docker-compose.yml -f docker-compose.pcd.yml up -d --build
 ### `GET /health`
 
 ```json
-{"status":"ok","model":"lbph","version":"lbph-2026-12-14","variant":"E3","threshold":0.42,"histogram_size":16384}
+{"status":"ok","model":"lbph","version":"lbph-2026-12-14","variant":"E3","threshold":0.41,"histogram_size":16384}
 ```
 
 ### `POST /enroll`
@@ -53,7 +53,7 @@ kosong bila user belum enroll).
   "enhanced": "clahe-lab+bilateral (E3)",
   "score": 0.94,
   "distance": 1.86,
-  "threshold": 0.42,
+  "threshold": 0.41,
   "latency_ms": 73,
   "model_version": "lbph-2026-12-14",
   "decision": "match"
@@ -67,7 +67,7 @@ kosong bila user belum enroll).
 | Env | Default | Arti |
 |---|---|---|
 | `FACE_VARIANT` | `E3` | varian peningkatan kontras (E0–E3) |
-| `FACE_THRESHOLD` | `0.42` | ambang skor match |
+| `FACE_THRESHOLD` | `0.41` | ambang skor match |
 | `FACE_SCORE_SCALE` | `29.12` | skala `1/(1+d/scale)` |
 | `FACE_MAX_IMAGE_SIDE` | `640` | resize sisi terpanjang |
 | `FACE_CROP_SIDE` | `100` | ukuran crop wajah |

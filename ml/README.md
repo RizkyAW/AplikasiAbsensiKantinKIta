@@ -165,11 +165,12 @@ Dari dev set Olivetti, varian E3:
 - `threshold_score = 0.4212` (titik EER dev)
 - threshold FAR target 5% = `0.42187`
 
-Nilai yang dipakai di `.env` / compose:
+Nilai yang dipakai di `.env` / compose (disesuaikan ke 0,41 setelah validasi
+nyata terbatas; lihat `plan/HASIL-PCD.md` bagian 8):
 
 ```env
 FACE_VARIANT=E3
-FACE_THRESHOLD=0.42
+FACE_THRESHOLD=0.41
 FACE_SCORE_SCALE=29.12
 ```
 
